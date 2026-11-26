@@ -1,0 +1,136 @@
+# ──────────────────────────────────────────────
+# SignalStack — .gitignore
+# Covers: Node.js, React/Vite, MongoDB, Docker,
+#         Kubernetes, environment variables, OS files
+# ──────────────────────────────────────────────
+
+
+# ───────────────────────────
+# Environment Variables
+# NEVER commit secrets or API keys.
+# ───────────────────────────
+.env
+.env.local
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.production
+.env.production.local
+*.env
+
+
+# ───────────────────────────
+# Node.js / npm / pnpm / yarn
+# ───────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm
+.yarn/
+.pnp
+.pnp.js
+
+# Lock files are usually committed, but ignore
+# package-lock if you use yarn or pnpm exclusively.
+# Uncomment the line below only if needed:
+# package-lock.json
+
+
+# ───────────────────────────
+# Build Output
+# ───────────────────────────
+# React / Vite build output
+frontend/dist/
+frontend/build/
+
+# Backend compiled output (if using TypeScript later)
+backend/dist/
+backend/build/
+
+
+# ───────────────────────────
+# Testing
+# ───────────────────────────
+coverage/
+.nyc_output/
+junit.xml
+
+
+# ───────────────────────────
+# Logs
+# ───────────────────────────
+logs/
+*.log
+*.log.*
+
+
+# ───────────────────────────
+# Docker
+# ───────────────────────────
+# Ignore local Docker override files that contain
+# machine-specific or secret settings.
+docker-compose.override.yml
+.docker/
+
+
+# ───────────────────────────
+# Kubernetes / Helm
+# ───────────────────────────
+# Ignore generated Kubernetes secret manifests
+# (never commit secrets as plain YAML).
+infrastructure/k8s/secrets/
+*.kubeconfig
+
+
+# ───────────────────────────
+# Editor and IDE Files
+# ───────────────────────────
+# VS Code
+.vscode/
+!.vscode/extensions.json
+
+# JetBrains (WebStorm, IntelliJ)
+.idea/
+*.iml
+
+# Vim / Emacs
+*.swp
+*.swo
+*~
+
+
+# ───────────────────────────
+# Operating System Files
+# ───────────────────────────
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+
+# ───────────────────────────
+# Miscellaneous
+# ───────────────────────────
+# Temporary files
+tmp/
+temp/
+
+# Optional: ignore the Vite cache
+frontend/.vite/
+
+# TypeScript cache (if added later)
+*.tsbuildinfo
