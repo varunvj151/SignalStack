@@ -10,7 +10,11 @@
     "test:watch": "jest --watch"
   },
   "jest": {
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "watchman": false,
+    "haste": {
+      "enableSymlinks": true
+    }
   },
   "keywords": [],
   "author": "",
@@ -22,11 +26,13 @@
     "express": "^5.3.0",
     "ipaddr.js": "^2.5.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.1"
+    "mongoose": "^9.13.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2"
   }
 }

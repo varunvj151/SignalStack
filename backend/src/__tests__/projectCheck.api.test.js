@@ -17,8 +17,10 @@ const app = require('../app');
 
 jest.mock('../models/Project');
 jest.mock('../models/MonitorCheck');
+jest.mock('../models/Incident');
 const Project = require('../models/Project');
 const MonitorCheck = require('../models/MonitorCheck');
+const Incident = require('../models/Incident');
 
 const TEST_JWT_SECRET = 'test-only-check-jwt-secret-at-least-32-chars-12345';
 const USER_A_ID = '507f1f77bcf86cd799439011';
@@ -32,6 +34,9 @@ describe('POST /api/projects/:id/check', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.JWT_SECRET = TEST_JWT_SECRET;
+    Incident.findOne.mockResolvedValue(null);
+    Incident.findOneAndUpdate.mockResolvedValue(null);
+    Incident.create.mockResolvedValue({ _id: 'inc-default' });
   });
 
   afterEach(() => {
@@ -287,6 +292,121 @@ describe('POST /api/projects/:id/check', () => {
       message: 'An unexpected error occurred. Please try again later.',
     });
     expect(JSON.stringify(response.body)).not.toContain('WriteConcernError');
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  // ── Manual check incident lifecycle integration ────────────────────────────
+
+  it('should create an open incident when a manual health check returns down', async () => {
+    const token = signTokenFor(USER_A_ID);
+    Project.findOne.mockResolvedValueOnce(mockProjectDoc());
+    jest.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
+      { address: '93.184.216.34', family: 4 },
+    ]);
+    stubHttpsResponse(503);
+
+    MonitorCheck.create.mockImplementationOnce(async (doc) => ({
+      _id: CHECK_ID,
+      ...doc,
+    }));
+
+    const response = await request(app)
+      .post(`/api/projects/${PROJECT_ID}/check`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(Incident.findOneAndUpdate).toHaveBeenCalledWith(
+      { project: PROJECT_ID, status: 'open' },
+      expect.objectContaining({
+        $inc: { failureCount: 1 },
+        $set: expect.objectContaining({ lastErrorType: 'http_error' }),
+      }),
+      { returnDocument: 'after' }
+    );
+    expect(Incident.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        project: PROJECT_ID,
+        status: 'open',
+        failureCount: 1,
+        resolvedAt: null,
+        durationMs: null,
+        lastErrorType: 'http_error',
+      })
+    );
+  });
+
+  it('should resolve an existing open incident when a manual health check succeeds', async () => {
+    const token = signTokenFor(USER_A_ID);
+    const openStartedAt = new Date(Date.now() - 120000);
+
+    Project.findOne.mockResolvedValueOnce(mockProjectDoc());
+    jest.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
+      { address: '93.184.216.34', family: 4 },
+    ]);
+    stubHttpsResponse(200);
+
+    MonitorCheck.create.mockImplementationOnce(async (doc) => ({
+      _id: CHECK_ID,
+      ...doc,
+    }));
+    Incident.findOne.mockResolvedValueOnce({
+      _id: 'inc-open-1',
+      project: PROJECT_ID,
+      status: 'open',
+      startedAt: openStartedAt,
+      failureCount: 2,
+    });
+    Incident.findOneAndUpdate.mockResolvedValueOnce({
+      _id: 'inc-open-1',
+      status: 'resolved',
+    });
+
+    const response = await request(app)
+      .post(`/api/projects/${PROJECT_ID}/check`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(Incident.findOne).toHaveBeenCalledWith({
+      project: PROJECT_ID,
+      status: 'open',
+    });
+    expect(Incident.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: 'inc-open-1', status: 'open' },
+      {
+        $set: expect.objectContaining({
+          status: 'resolved',
+          resolvedAt: expect.any(Date),
+          lastCheckedAt: expect.any(Date),
+          durationMs: expect.any(Number),
+        }),
+      },
+      { returnDocument: 'after' }
+    );
+  });
+
+  it('should still return HTTP 200 and save MonitorCheck if incident tracking throws', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const token = signTokenFor(USER_A_ID);
+
+    Project.findOne.mockResolvedValueOnce(mockProjectDoc());
+    jest.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
+      { address: '93.184.216.34', family: 4 },
+    ]);
+    stubHttpsResponse(500);
+
+    MonitorCheck.create.mockImplementationOnce(async (doc) => ({
+      _id: CHECK_ID,
+      ...doc,
+    }));
+    Incident.findOneAndUpdate.mockRejectedValueOnce(new Error('Incident DB timeout'));
+
+    const response = await request(app)
+      .post(`/api/projects/${PROJECT_ID}/check`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.check.status).toBe('down');
     expect(errorSpy).toHaveBeenCalled();
   });
 });

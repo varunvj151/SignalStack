@@ -12,8 +12,12 @@
 const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const MonitorCheck = require('../models/MonitorCheck');
+const Incident = require('../models/Incident');
 const { isValidHttpUrl } = require('../utils/urlValidator');
 const { SsrfBlockedError, checkWebsiteHealth } = require('../services/monitoringService');
+const { parseStatsPeriod, getProjectMonitoringStats } = require('../services/statsService');
+const { safeProcessCheckForIncident } = require('../services/incidentService');
+const realtimeService = require('../services/realtimeService');
 
 // ─── Validation & Formatting Helpers ─────────────────────────────────────────
 
@@ -90,6 +94,48 @@ function toSafeMonitorCheck(check) {
     isReachable: check.isReachable,
     errorType: check.errorType,
   };
+}
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
+function parsePositiveInteger(rawValue, fieldName) {
+  if (typeof rawValue !== 'string' || !/^\d+$/.test(rawValue.trim())) {
+    return { error: `Invalid ${fieldName}: must be a positive integer.` };
+  }
+
+  const parsed = Number(rawValue.trim());
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    return { error: `Invalid ${fieldName}: must be at least 1.` };
+  }
+
+  return { value: parsed };
+}
+
+function parsePaginationParams(query = {}) {
+  let page = DEFAULT_PAGE;
+  if (query.page !== undefined) {
+    const pageResult = parsePositiveInteger(query.page, 'page');
+    if (pageResult.error) {
+      return { error: pageResult.error };
+    }
+    page = pageResult.value;
+  }
+
+  let limit = DEFAULT_LIMIT;
+  if (query.limit !== undefined) {
+    const limitResult = parsePositiveInteger(query.limit, 'limit');
+    if (limitResult.error) {
+      return { error: limitResult.error };
+    }
+    if (limitResult.value > MAX_LIMIT) {
+      return { error: `Invalid limit: must not exceed ${MAX_LIMIT}.` };
+    }
+    limit = limitResult.value;
+  }
+
+  return { page, limit };
 }
 
 function handleProjectError(res, action, error) {
@@ -419,7 +465,7 @@ async function checkProjectHealth(req, res) {
 
     const result = await checkWebsiteHealth(project.url);
 
-    const savedCheck = await MonitorCheck.create({
+    const checkPayload = {
       project: project._id,
       checkedAt: result.checkedAt,
       status: result.status,
@@ -427,7 +473,20 @@ async function checkProjectHealth(req, res) {
       responseTimeMs: result.responseTimeMs,
       isReachable: result.isReachable,
       errorType: result.errorType,
-    });
+    };
+
+    const savedCheck = await MonitorCheck.create(checkPayload);
+    const persistedCheck =
+      savedCheck && savedCheck.project && savedCheck.status
+        ? savedCheck
+        : checkPayload;
+
+    const projectOwnerId = project.owner || ownerId;
+    realtimeService.emitCheckCompleted(projectOwnerId, persistedCheck);
+
+    // Never fail the manual health check response if incident tracking encounters a DB error.
+    const incidentResult = await safeProcessCheckForIncident(persistedCheck);
+    realtimeService.emitIncidentLifecycleEvent(projectOwnerId, incidentResult);
 
     return res.status(200).json({
       success: true,
@@ -448,6 +507,225 @@ async function checkProjectHealth(req, res) {
   }
 }
 
+// ─── GET /api/projects/:id/checks ────────────────────────────────────────────
+
+/**
+ * Retrieves paginated monitoring history (newest first) for a project owned
+ * by req.user.id. On page 1, includes latestCheck without an extra DB query.
+ */
+async function getProjectChecks(req, res) {
+  const ownerId = req.user && req.user.id;
+  if (!ownerId) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required.',
+    });
+  }
+
+  const { id } = req.params;
+  if (!isValidProjectId(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid project ID.',
+    });
+  }
+
+  const paginationResult = parsePaginationParams(req.query);
+  if (paginationResult.error) {
+    return res.status(400).json({
+      success: false,
+      message: paginationResult.error,
+    });
+  }
+
+  const { page, limit } = paginationResult;
+  const skip = (page - 1) * limit;
+
+  try {
+    const project = await Project.findOne({ _id: id, owner: ownerId });
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: 'Project not found.',
+      });
+    }
+
+    const filter = { project: project._id };
+
+    const [checks, totalRecords] = await Promise.all([
+      MonitorCheck.find(filter)
+        .sort({ checkedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+      MonitorCheck.countDocuments(filter),
+    ]);
+
+    const safeChecks = checks.map(toSafeMonitorCheck);
+    const totalPages = totalRecords === 0 ? 0 : Math.ceil(totalRecords / limit);
+
+    const responseData = {
+      checks: safeChecks,
+      pagination: {
+        page,
+        limit,
+        totalRecords,
+        totalPages,
+      },
+    };
+
+    // On page 1, results are already sorted newest-first, so safeChecks[0]
+    // provides latestCheck without executing a duplicate query.
+    if (page === 1) {
+      responseData.latestCheck = safeChecks[0] || null;
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: responseData,
+    });
+  } catch (error) {
+    return handleProjectError(res, 'checks history', error);
+  }
+}
+
+// ─── GET /api/projects/:id/stats ─────────────────────────────────────────────
+
+/**
+ * Computes rolling uptime and average response time statistics for a project
+ * owned by req.user.id over the requested period (24h, 7d, or 30d).
+ */
+async function getProjectStats(req, res) {
+  const ownerId = req.user && req.user.id;
+  if (!ownerId) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required.',
+    });
+  }
+
+  const { id } = req.params;
+  if (!isValidProjectId(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid project ID.',
+    });
+  }
+
+  const periodResult = parseStatsPeriod(req.query && req.query.period);
+  if (periodResult.error) {
+    return res.status(400).json({
+      success: false,
+      message: periodResult.error,
+    });
+  }
+
+  try {
+    const project = await Project.findOne({ _id: id, owner: ownerId });
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: 'Project not found.',
+      });
+    }
+
+    const stats = await getProjectMonitoringStats(project._id, periodResult.period);
+
+    return res.status(200).json({
+      success: true,
+      data: stats,
+    });
+  } catch (error) {
+    return handleProjectError(res, 'stats', error);
+  }
+}
+
+// ─── GET /api/projects/:id/incidents ─────────────────────────────────────────
+
+function toSafeIncident(incident) {
+  return {
+    id: incident._id,
+    project: incident.project,
+    status: incident.status,
+    startedAt: incident.startedAt,
+    resolvedAt: incident.resolvedAt ?? null,
+    lastCheckedAt: incident.lastCheckedAt,
+    failureCount: incident.failureCount,
+    durationMs: incident.durationMs ?? null,
+    lastErrorType: incident.lastErrorType ?? null,
+  };
+}
+
+/**
+ * Retrieves paginated incidents (open and resolved, newest first) for a
+ * project owned by req.user.id.
+ */
+async function getProjectIncidents(req, res) {
+  const ownerId = req.user && req.user.id;
+  if (!ownerId) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required.',
+    });
+  }
+
+  const { id } = req.params;
+  if (!isValidProjectId(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid project ID.',
+    });
+  }
+
+  const paginationResult = parsePaginationParams(req.query);
+  if (paginationResult.error) {
+    return res.status(400).json({
+      success: false,
+      message: paginationResult.error,
+    });
+  }
+
+  const { page, limit } = paginationResult;
+  const skip = (page - 1) * limit;
+
+  try {
+    const project = await Project.findOne({ _id: id, owner: ownerId });
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: 'Project not found.',
+      });
+    }
+
+    const filter = { project: project._id };
+
+    const [incidents, totalRecords] = await Promise.all([
+      Incident.find(filter)
+        .sort({ startedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+      Incident.countDocuments(filter),
+    ]);
+
+    const safeIncidents = incidents.map(toSafeIncident);
+    const totalPages = totalRecords === 0 ? 0 : Math.ceil(totalRecords / limit);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        incidents: safeIncidents,
+        pagination: {
+          page,
+          limit,
+          totalRecords,
+          totalPages,
+        },
+      },
+    });
+  } catch (error) {
+    return handleProjectError(res, 'incidents history', error);
+  }
+}
+
 module.exports = {
   createProject,
   getProjects,
@@ -455,4 +733,7 @@ module.exports = {
   updateProject,
   deleteProject,
   checkProjectHealth,
+  getProjectChecks,
+  getProjectStats,
+  getProjectIncidents,
 };

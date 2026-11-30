@@ -66,6 +66,9 @@ const monitorCheckSchema = new mongoose.Schema(
   }
 );
 
+// Supports fast newest-first history queries per project.
+monitorCheckSchema.index({ project: 1, checkedAt: -1 });
+
 const MonitorCheck =
   mongoose.models.MonitorCheck || mongoose.model('MonitorCheck', monitorCheckSchema);
 

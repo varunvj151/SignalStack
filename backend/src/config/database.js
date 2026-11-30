@@ -46,4 +46,16 @@ async function connectDatabase() {
   }
 }
 
-module.exports = { connectDatabase };
+/**
+ * Closes the active Mongoose/MongoDB connection cleanly during shutdown.
+ *
+ * @returns {Promise<void>}
+ */
+async function disconnectDatabase() {
+  if (mongoose.connection && mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+    console.log('MongoDB disconnected cleanly.');
+  }
+}
+
+module.exports = { connectDatabase, disconnectDatabase };

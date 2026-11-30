@@ -102,4 +102,13 @@ describe('MonitorCheck Model Schema', () => {
     expect(negativeTimeErr.errors.responseTimeMs).toBeDefined();
     expect(badStatusErr.errors.statusCode).toBeDefined();
   });
+
+  it('should define a compound index on { project: 1, checkedAt: -1 }', () => {
+    const indexes = MonitorCheck.schema.indexes();
+    const hasHistoryIndex = indexes.some(
+      ([fields]) => fields.project === 1 && fields.checkedAt === -1
+    );
+
+    expect(hasHistoryIndex).toBe(true);
+  });
 });
