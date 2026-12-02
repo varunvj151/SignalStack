@@ -1,0 +1,22 @@
+# Internal-only headless Service for the MongoDB StatefulSet.
+# Intentionally NOT NodePort or LoadBalancer: only Pods inside the cluster should reach port 27017.
+apiVersion: v1
+kind: Service
+metadata:
+  name: signalstack-mongo
+  namespace: signalstack
+  labels:
+    app.kubernetes.io/part-of: signalstack
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: database
+    app.kubernetes.io/managed-by: kubectl
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/part-of: signalstack
+    app.kubernetes.io/name: mongodb
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: 27017
+      protocol: TCP

@@ -1,0 +1,97 @@
+# Single-instance MongoDB StatefulSet for local Minikube learning.
+# Uses StatefulSet + volumeClaimTemplates (instead of a Deployment + emptyDir) so:
+#   1. Pod identity stays stable (`signalstack-mongo-0`).
+#   2. Minikube dynamically binds a PersistentVolumeClaim (`mongodb-data-signalstack-mongo-0`)
+#      so `/data/db` survives Pod restarts, deletions, and StatefulSet updates.
+#
+# Local Minikube simplification:
+#   Database authentication is disabled inside the isolated cluster Service network
+#   to mirror Batch 6 Docker Compose. In production, enable MongoDB SCRAM-SHA-256 auth,
+#   TLS encryption, NetworkPolicies, and managed Secrets or a replica set.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: signalstack-mongo
+  namespace: signalstack
+  labels:
+    app.kubernetes.io/part-of: signalstack
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: database
+    app.kubernetes.io/managed-by: kubectl
+spec:
+  serviceName: signalstack-mongo
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: signalstack
+      app.kubernetes.io/name: mongodb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: signalstack
+        app.kubernetes.io/name: mongodb
+        app.kubernetes.io/component: database
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: mongodb
+          image: mongo:8
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: mongodb
+              containerPort: 27017
+              protocol: TCP
+          volumeMounts:
+            - name: mongodb-data
+              mountPath: /data/db
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          startupProbe:
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - "db.adminCommand('ping').ok"
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - "db.adminCommand('ping').ok"
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - "db.adminCommand('ping').ok"
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+  volumeClaimTemplates:
+    - metadata:
+        name: mongodb-data
+        labels:
+          app.kubernetes.io/part-of: signalstack
+          app.kubernetes.io/name: mongodb
+          app.kubernetes.io/component: storage
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi

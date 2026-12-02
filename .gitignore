@@ -82,6 +82,8 @@ docker-compose.override.yml
 # Ignore generated Kubernetes secret manifests
 # (never commit secrets as plain YAML).
 infrastructure/k8s/secrets/
+infrastructure/kubernetes/secrets/
+infrastructure/kubernetes/*secret.local.yaml
 *.kubeconfig
 
 

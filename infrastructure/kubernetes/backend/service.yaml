@@ -1,0 +1,23 @@
+# Internal ClusterIP Service for the SignalStack backend API & Socket.IO server.
+# Intentionally NOT exposed as NodePort: Nginx in the frontend Pod proxies `/api/` and
+# `/socket.io/` to `http://signalstack-backend:5000` inside the cluster.
+apiVersion: v1
+kind: Service
+metadata:
+  name: signalstack-backend
+  namespace: signalstack
+  labels:
+    app.kubernetes.io/part-of: signalstack
+    app.kubernetes.io/name: backend
+    app.kubernetes.io/component: api
+    app.kubernetes.io/managed-by: kubectl
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/part-of: signalstack
+    app.kubernetes.io/name: backend
+  ports:
+    - name: http
+      port: 5000
+      targetPort: http
+      protocol: TCP

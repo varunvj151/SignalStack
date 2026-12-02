@@ -17,8 +17,8 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ## Phase 1 — Project Foundation
 
-### Lesson 1 — Project Setup & Architecture Planning 🟡
-**Status:** In Progress  
+### Lesson 1 — Project Setup & Architecture Planning ✅
+**Status:** Completed  
 **Goal:** Set up the monorepo structure, understand the architecture, and plan the roadmap.
 
 **What we do:**
@@ -36,8 +36,8 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
-### Lesson 2 — Backend Initialization 🔜
-**Status:** Not Started  
+### Lesson 2 — Backend Initialization ✅
+**Status:** Completed  
 **Goal:** Set up the Express server and connect it to MongoDB.
 
 **What we will do:**
@@ -56,8 +56,8 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
-### Lesson 3 — User Authentication (Backend) 🔜
-**Status:** Not Started  
+### Lesson 3 — User Authentication (Backend) ✅
+**Status:** Completed  
 **Goal:** Implement user registration, login, and JWT-based authentication.
 
 **What we will do:**
@@ -75,14 +75,14 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
-### Lesson 4 — Backend Testing 🔜
-**Status:** Not Started  
+### Lesson 4 — Backend Testing ✅
+**Status:** Completed  
 **Goal:** Write automated tests for the auth routes using Jest and Supertest.
 
 **What we will do:**
 - Set up Jest and Supertest
 - Write tests for the register and login endpoints
-- Use an in-memory MongoDB instance for tests
+- Use mocked/isolated unit & API tests for fast offline execution
 
 **Concepts to learn:**
 - Why automated testing matters
@@ -91,14 +91,14 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
-### Lesson 5 — Monitor Model & API 🔜
-**Status:** Not Started  
-**Goal:** Create the data model and API for adding endpoints to monitor.
+### Lesson 5 — Project Model & Protected CRUD API ✅
+**Status:** Completed  
+**Goal:** Create the data model and API for adding monitored projects (`Project`).
 
 **What we will do:**
-- Create a `Monitor` Mongoose model (name, URL, interval, status)
-- Create CRUD routes: create, read, update, delete monitors
-- Protect those routes with JWT auth middleware
+- Create a `Project` Mongoose model (`name`, `description`, `url`, `owner`, timestamps)
+- Create protected CRUD routes under `/api/projects`
+- Enforce JWT authentication and per-owner authorization on every endpoint
 
 **Concepts to learn:**
 - RESTful API design conventions
@@ -107,46 +107,46 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
-### Lesson 6 — Uptime Polling Service 🔜
-**Status:** Not Started  
-**Goal:** Build the background service that pings monitored endpoints.
+### Lesson 6 — SSRF-Safe Monitoring Service & Background Scheduler ✅
+**Status:** Completed  
+**Goal:** Build on-demand health checks, monitoring history, rolling statistics, incident tracking, and scheduled polling.
 
 **What we will do:**
-- Create a polling service using `setInterval` or a job scheduler
-- Ping each monitor's URL and record response time and status code
-- Save results to a `Check` collection in MongoDB
+- Build SSRF-safe `monitoringService` and persist results in `MonitorCheck`
+- Build background `monitoringScheduler` with graceful startup/shutdown lifecycle
+- Add paginated history (`GET /api/projects/:id/checks`), rolling stats (`GET /api/projects/:id/stats`), and race-safe `Incident` detection/recovery (`GET /api/projects/:id/incidents`)
 
 **Concepts to learn:**
-- Background jobs in Node.js
-- HTTP requests from the server side (using `axios` or `fetch`)
-- How to structure time-series data in MongoDB
+- SSRF defense (blocking private/loopback/metadata IPs & pinning validated DNS)
+- Background jobs and graceful shutdown in Node.js
+- MongoDB aggregation pipelines and partial unique indexes
 
 ---
 
-### Lesson 7 — Real-time Updates with Socket.IO 🔜
-**Status:** Not Started  
-**Goal:** Push live status updates to the frontend using WebSockets.
+### Lesson 7 — Real-time Updates with Socket.IO ✅
+**Status:** Completed  
+**Goal:** Push live status updates to the frontend using authenticated WebSockets.
 
 **What we will do:**
-- Integrate Socket.IO into the Express server
-- Emit events when a monitor's status changes
-- Connect the frontend to receive these events
+- Attach Socket.IO to the existing HTTP server with HS256 JWT handshake authentication and private `user:<id>` rooms
+- Emit `monitor:check-completed`, `incident:opened`, and `incident:resolved` via `realtimeService`
+- Connect the React frontend to subscribe cleanly, deduplicate events, and resync REST state on reconnect
 
 **Concepts to learn:**
 - The difference between HTTP (request/response) and WebSockets (persistent)
-- How Socket.IO rooms and events work
-- Server-sent updates vs. client polling
+- How Socket.IO rooms and authenticated handshakes work
+- Server-sent updates paired with REST as the source of truth
 
 ---
 
-### Lesson 8 — Frontend Initialization 🔜
-**Status:** Not Started  
+### Lesson 8 — Frontend Initialization ✅
+**Status:** Completed  
 **Goal:** Set up the React + Vite frontend with Tailwind CSS.
 
 **What we will do:**
 - Create the Vite + React app inside `frontend/`
 - Install and configure Tailwind CSS
-- Create placeholder pages: Login, Register, Dashboard
+- Create Login, Register, and Protected Dashboard routes
 
 **Concepts to learn:**
 - What Vite is and why it's faster than Create React App
@@ -155,62 +155,84 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
-### Lesson 9 — Frontend Authentication Flow 🔜
-**Status:** Not Started  
+### Lesson 9 — Frontend Authentication Flow ✅
+**Status:** Completed  
 **Goal:** Implement login/register UI and store the JWT.
 
 **What we will do:**
-- Build login and register forms
-- Call the backend auth API
-- Store the JWT in localStorage or an HTTP-only cookie
-- Protect routes with a React auth guard
+- Build login and register forms with client-side validation
+- Connect Axios `apiClient` to Express auth routes with shared CORS configuration
+- Persist the JWT for session continuity (noting `localStorage` XSS trade-offs vs `HttpOnly` cookies)
+- Protect `/dashboard` and `/projects/:id` with React Router `ProtectedRoute`
 
 **Concepts to learn:**
-- How React state and forms work
-- Secure token storage in the browser
+- How React state, context, and forms work
+- Secure token storage trade-offs in browsers
 - What React Router is and how protected routes work
 
 ---
 
-### Lesson 10 — Dashboard UI 🔜
-**Status:** Not Started  
-**Goal:** Build the monitor dashboard — add, view, and delete monitors.
+### Lesson 10 — Complete Monitoring Dashboard & Real-Time UI ✅
+**Status:** Completed  
+**Goal:** Build the complete monitoring workspace with project CRUD, manual checks, stats, history, incidents, and live Socket.IO updates.
 
 **What we will do:**
-- Create the dashboard page
-- Display real-time monitor status using Socket.IO events
-- Add forms to create new monitors
+- Build Dashboard overview summary cards (`Total`, `UP`, `DOWN`, `Not Checked`, `Open Incidents`) and project cards
+- Add project create/edit forms and confirmation delete dialogs
+- Implement `/projects/:id` details view with manual **Check Now**, period-switchable check-based statistics (`24h`/`7d`/`30d`), paginated check history, and open/resolved incident history
+- Connect `SocketContext` + `socketClient` for live event updates with REST fallback and Vitest verification
 
 **Concepts to learn:**
-- How to consume a REST API from React (`fetch` / `axios`)
-- State management for lists
-- Real-time UI updates via Socket.IO events
+- Consuming REST + Socket.IO together cleanly in React
+- Handling loading, partial failures, pagination, and deduplicated real-time updates
+- Frontend component & hook testing with Vitest and React Testing Library
 
 ---
 
 ## Phase 2 — Containerization & Deployment
 
-### Lesson 11 — Docker Basics 🔜
-**Status:** Not Started  
-**Goal:** Write Dockerfiles for the frontend and backend.
+### Lesson 11 — Docker Basics ✅
+**Status:** Completed  
+**Goal:** Write production Dockerfiles and `.dockerignore` files for the frontend and backend.
+
+**What we did:**
+- Created `backend/Dockerfile` (`node:24-alpine`, `npm ci --omit=dev`, `NODE_ENV=production`, non-root `node` user, `/api/health` Docker healthcheck, `node src/server.js` entrypoint preserving SIGTERM shutdown)
+- Created multi-stage `frontend/Dockerfile` (Vite production build stage + `nginx:1.27-alpine` runtime with `nginx.conf` SPA fallback and `/healthz` healthcheck)
+- Added `backend/.dockerignore` and `frontend/.dockerignore` to exclude `.env`, `node_modules`, and test suites
 
 ---
 
-### Lesson 12 — Docker Compose 🔜
-**Status:** Not Started  
-**Goal:** Run the full stack (frontend, backend, MongoDB) with one command.
+### Lesson 12 — Docker Compose ✅
+**Status:** Completed  
+**Goal:** Run the full stack (`frontend`, `backend`, `mongo`) with persistent storage, health checks, and isolated networking.
+
+**What we did:**
+- Created `docker-compose.yml` connecting `frontend` (`5173:80`), `backend` (`5000:5000`), and `mongo` (`mongo:8` internal only) on `signalstack-network`
+- Configured `mongo_data` named volume for database persistence and `condition: service_healthy` startup ordering
+- Documented local Compose configuration in root `.env.example` (kept `.env` excluded by `.gitignore` and preserved host Atlas support)
 
 ---
 
-### Lesson 13 — CI/CD with GitHub Actions 🔜
-**Status:** Not Started  
-**Goal:** Automate testing and building on every push to GitHub.
+### Lesson 13 — CI/CD with GitHub Actions ✅
+**Status:** Completed  
+**Goal:** Automate testing, frontend builds, and Docker image validation on every push or PR to `main`.
+
+**What we did:**
+- Created `.github/workflows/ci.yml` with `backend-test` (`npm ci` + Jest), `frontend-test` (`npm ci` + Vitest + Vite production build), and `docker-build` (`docker compose config` + image build checks without pushing secrets or images)
 
 ---
 
-### Lesson 14 — Kubernetes with Minikube 🔜
-**Status:** Not Started  
-**Goal:** Deploy SignalStack to a local Kubernetes cluster.
+### Lesson 14 — Kubernetes with Minikube ✅
+**Status:** Completed (Manifests, Scripts, Documentation & Verification)  
+**What Was Built:**
+- Complete Kubernetes manifests in `infrastructure/kubernetes/`:
+  - `signalstack` Namespace, `signalstack-config` ConfigMap, `secret.example.yaml` template (`secret.local.yaml` & `secrets/` gitignored)
+  - MongoDB `StatefulSet` (`mongo:8`) with `volumeClaimTemplates` (`1Gi` PVC persisting `/data/db`), `mongosh` startup/readiness/liveness probes, and headless internal Service `signalstack-mongo:27017`
+  - Express + Socket.IO Backend `Deployment` locked to `replicas: 1` (due to the single-process `monitoringScheduler`), `maxSurge: 0, maxUnavailable: 1`, `SIGTERM` graceful shutdown, `ClusterIP` internal Service `signalstack-backend:5000`, and `/api/health` startup/readiness/liveness probes
+  - Nginx Frontend `Deployment` (`replicas: 2`, scalable) + Kubernetes Nginx ConfigMap proxying `/api/` and `/socket.io/` (WebSocket upgrade) to `signalstack-backend:5000`, `/healthz` probes, and `NodePort` Service (`30173`)
+  - PowerShell Minikube helpers in `infrastructure/kubernetes/scripts/` (`build-images.ps1`, `deploy.ps1`, `status.ps1`, `delete.ps1`)
+  - Comprehensive beginner-to-practical Kubernetes guide in `docs/KUBERNETES.md`
+  - Updated frontend `resolveSocketUrl('/')` so Vite reverse-proxy builds connect cleanly over same-origin browser URLs without hardcoding internal cluster DNS names.
 
 ---
 

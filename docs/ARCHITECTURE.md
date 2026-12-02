@@ -204,17 +204,19 @@ The backend reads these using the `dotenv` library: `process.env.JWT_SECRET`.
 
 | Folder | Responsibility |
 |---|---|
-| `frontend/` | React app — everything the user sees |
-| `backend/` | Express API — business logic, database access |
-| `infrastructure/` | Docker, Kubernetes, GitHub Actions configs |
-| `docs/` | Architecture docs, learning notes, API docs |
+| `frontend/` | React app — everything the user sees (plus Nginx image & static SPA bundle) |
+| `backend/` | Express API — business logic, scheduler, Socket.IO, database access |
+| `infrastructure/` | Kubernetes manifests and Minikube helper scripts (`infrastructure/kubernetes/`) |
+| `docs/` | Architecture overview (`ARCHITECTURE.md`) and Kubernetes deployment guide (`KUBERNETES.md`) |
 
 ---
 
-## What We Are NOT Doing Yet
+## Deployment Topologies
 
-This architecture document describes the **final design**. We are building it step by step:
-
-- ✅ Lesson 1: Structure + documentation
-- 🔜 Lesson 2: Express server + MongoDB connection
-- 🔜 Lesson 3+: Everything else
+1. **Local Development:** Vite dev server (`:5173`) + Node server (`:5000`) + MongoDB / Atlas.
+2. **Docker Compose (`docker-compose.yml`):** Single-host orchestration running `mongo:8`, `backend`, and `frontend` over a Compose bridge network.
+3. **Kubernetes / Minikube (`infrastructure/kubernetes/`):**
+   - `signalstack-mongo` StatefulSet (`1Gi` PVC, headless Service, internal only).
+   - `signalstack-backend` Deployment (`replicas: 1` due to in-process `monitoringScheduler`, `ClusterIP:5000`, internal only).
+   - `signalstack-frontend` Deployment (`replicas: 2`, `NodePort: 30173`) using a Kubernetes Nginx ConfigMap to proxy `/api/` and `/socket.io/` internally to `signalstack-backend:5000`.
+   - Full guide: [KUBERNETES.md](./KUBERNETES.md).

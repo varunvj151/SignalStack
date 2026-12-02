@@ -10,12 +10,16 @@
 // place the port binding happens.
 
 const express = require('express');
+const { corsMiddleware } = require('./config/cors');
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
 
 const app = express();
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
+// Enforce explicit CORS policy (CORS_ORIGIN / CLIENT_URL) for browser clients.
+app.use(corsMiddleware);
+
 // Parse incoming requests with JSON payloads.
 // Without this, req.body would be undefined when clients send JSON.
 app.use(express.json());

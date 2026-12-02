@@ -1,0 +1,73 @@
+# Kubernetes-specific Nginx server block mounted into frontend Pods.
+# Keeps `frontend/nginx.conf` (used by Batch 6 Docker Compose) untouched while enabling
+# single-origin REST (`/api/`) and WebSocket (`/socket.io/`) reverse proxying inside K8s
+# to the internal ClusterIP `signalstack-backend:5000` Service.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: signalstack-frontend-nginx
+  namespace: signalstack
+  labels:
+    app.kubernetes.io/part-of: signalstack
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: web-config
+    app.kubernetes.io/managed-by: kubectl
+data:
+  default.conf: |
+    server {
+      listen 80;
+      server_name _;
+      server_tokens off;
+
+      root /usr/share/nginx/html;
+      index index.html;
+
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "SAMEORIGIN" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+      # Container and Kubernetes probe health check (isolated from SPA fallback)
+      location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+      }
+
+      # Proxy backend REST API calls over internal Kubernetes DNS
+      location /api/ {
+        proxy_pass http://signalstack-backend:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+      }
+
+      # Proxy Socket.IO HTTP long-polling and WebSocket upgrades over internal DNS
+      location /socket.io/ {
+        proxy_pass http://signalstack-backend:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+      }
+
+      # Content-hashed Vite bundles can be cached aggressively
+      location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+        try_files $uri =404;
+      }
+
+      # SPA fallback so refreshing `/login`, `/register`, `/dashboard`, or `/projects/:id` works
+      location / {
+        try_files $uri $uri/ /index.html;
+      }
+    }

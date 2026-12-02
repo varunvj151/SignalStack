@@ -1,0 +1,86 @@
+name: SignalStack CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  backend-test:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Run backend Jest test suite
+        run: npm test -- --no-coverage
+
+  frontend-test:
+    name: Frontend Tests and Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend Vitest test suite
+        run: npm test
+
+      - name: Build production frontend bundle
+        env:
+          VITE_API_BASE_URL: http://localhost:5000
+          VITE_SOCKET_URL: http://localhost:5000
+        run: npm run build
+
+  docker-build:
+    name: Docker Build Validation
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        env:
+          JWT_SECRET: ci-config-validation-placeholder
+        run: docker compose config -q
+
+      - name: Build backend Docker image
+        run: docker build -t signalstack-backend:ci ./backend
+
+      - name: Build frontend Docker image
+        run: |
+          docker build \
+            --build-arg VITE_API_BASE_URL=http://localhost:5000 \
+            --build-arg VITE_SOCKET_URL=http://localhost:5000 \
+            -t signalstack-frontend:ci \
+            ./frontend

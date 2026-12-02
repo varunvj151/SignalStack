@@ -1,0 +1,15 @@
+# Applies SignalStack Kubernetes manifests in clean dependency order.
+# Intentionally excludes `secret.example.yaml` so sample secrets are never deployed.
+# Create `signalstack-secret` first via `kubectl create secret` or `scripts/deploy.ps1`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - mongodb/service.yaml
+  - mongodb/statefulset.yaml
+  - backend/service.yaml
+  - backend/deployment.yaml
+  - frontend/nginx-configmap.yaml
+  - frontend/service.yaml
+  - frontend/deployment.yaml

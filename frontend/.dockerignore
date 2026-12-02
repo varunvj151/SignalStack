@@ -1,0 +1,15 @@
+node_modules
+dist
+build
+.vite
+.env
+.env.*
+!.env.example
+*.log
+coverage
+src/__tests__
+src/test
+.git
+.gitignore
+Dockerfile
+.dockerignore

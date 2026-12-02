@@ -5,68 +5,17 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const {
+  DEFAULT_DEV_CORS_ORIGINS,
+  parseCorsOrigins,
+  isOriginAllowed,
+} = require('./cors');
+const {
   getUserRoom,
   setSocketServer,
   clearSocketServer,
 } = require('../services/realtimeService');
 
-const DEFAULT_DEV_CORS_ORIGINS = [
-  'http://localhost:5173',
-  'http://localhost:3000',
-];
-
 let activeIo = null;
-
-/**
- * Parses allowed CORS origins from environment configuration.
- * Avoids wildcard '*' when credentials are enabled.
- *
- * @param {object} [env]
- * @returns {string[]|boolean}
- */
-function parseCorsOrigins(env = process.env) {
-  const configured = env.CORS_ORIGIN ?? env.CLIENT_URL;
-
-  if (typeof configured === 'string' && configured.trim().length > 0) {
-    const origins = configured
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin.length > 0 && origin !== '*');
-
-    if (origins.length > 0) {
-      return origins;
-    }
-
-    console.warn('Socket.IO CORS configuration ignored wildcard or empty origin.');
-  }
-
-  return env.NODE_ENV === 'production' ? false : DEFAULT_DEV_CORS_ORIGINS;
-}
-
-/**
- * Checks whether an incoming request Origin header is permitted by the configured
- * Socket.IO CORS policy. Non-browser requests without an Origin header pass this
- * transport-level check and remain protected by HS256 JWT handshake authentication.
- */
-function isOriginAllowed(origin, corsOrigin) {
-  if (!origin) {
-    return true;
-  }
-
-  if (corsOrigin === true) {
-    return true;
-  }
-
-  if (Array.isArray(corsOrigin)) {
-    return corsOrigin.includes(origin);
-  }
-
-  if (typeof corsOrigin === 'string') {
-    return corsOrigin === origin;
-  }
-
-  return false;
-}
 
 /**
  * Socket.IO handshake middleware that verifies an HS256 JWT from
