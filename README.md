@@ -16,8 +16,9 @@
 | Real-time dashboard updates via Socket.IO | ✅ Implemented |
 | Frontend Vitest & backend Jest test suites | ✅ Implemented |
 | Dockerfiles, Docker Compose & GitHub Actions CI | ✅ Implemented |
-| Deployment history viewer | 🔜 Planned |
-| Kubernetes manifests | 🔜 Planned |
+| Signed deployment webhooks & deployment history viewer | ✅ Implemented |
+| Helmet, rate limiting & strict JSON error security hardening | ✅ Implemented |
+| Kubernetes manifests & Minikube deployment | ✅ Implemented |
 
 ---
 
@@ -41,24 +42,24 @@
 SignalStack/
 ├── backend/                  # Express API, MongoDB models, SSRF-safe monitor, scheduler & Socket.IO
 │   ├── src/
-│   │   ├── config/           # database.js, cors.js, socket.js
-│   │   ├── controllers/      # authController.js, projectController.js
-│   │   ├── middleware/       # authMiddleware.js
-│   │   ├── models/           # User.js, Project.js, MonitorCheck.js, Incident.js
-│   │   ├── routes/           # authRoutes.js, projectRoutes.js
-│   │   ├── services/         # monitoringService.js, monitoringScheduler.js, statsService.js, incidentService.js, realtimeService.js
-│   │   └── utils/            # urlValidator.js
+│   │   ├── config/           # database.js, cors.js, socket.js, deploymentConstants.js
+│   │   ├── controllers/      # authController.js, projectController.js, webhookController.js
+│   │   ├── middleware/       # authMiddleware.js, rateLimitMiddleware.js
+│   │   ├── models/           # User.js, Project.js, MonitorCheck.js, Incident.js, Deployment.js
+│   │   ├── routes/           # authRoutes.js, projectRoutes.js, webhookRoutes.js
+│   │   ├── services/         # monitoringService, monitoringScheduler, statsService, incidentService, deploymentService, realtimeService, webhookAdapters/
+│   │   └── utils/            # urlValidator.js, ssrfGuard.js
 │   └── .env.example
 ├── frontend/                 # React + Vite SPA
 │   ├── src/
-│   │   ├── components/       # Navbar, ProtectedRoute, ProjectCard, ProjectForm, StatsCards, CheckHistory, IncidentList, etc.
+│   │   ├── components/       # Navbar, ProtectedRoute, ProjectCard, ProjectForm, StatsCards, CheckHistory, IncidentList, DeploymentList, etc.
 │   │   ├── context/          # AuthContext, SocketContext
 │   │   ├── pages/            # LoginPage, RegisterPage, DashboardPage, ProjectDetailPage
 │   │   ├── services/         # apiClient, authService, projectService, socketClient
 │   │   └── utils/            # tokenStorage, validation, formatters
 │   └── .env.example
-├── .github/workflows/ci.yml  # GitHub Actions CI (tests, frontend build, Docker builds)
-├── docs/                     # ARCHITECTURE.md, KUBERNETES.md
+├── .github/workflows/ci.yml  # GitHub Actions CI (tests, frontend build, Docker & Kubernetes validation)
+├── docs/                     # ARCHITECTURE.md, WEBHOOKS.md, KUBERNETES.md, DEPLOYMENT.md
 ├── infrastructure/
 │   └── kubernetes/           # Namespace, ConfigMap, Secret template, MongoDB StatefulSet, Deployments, Services, scripts
 ├── docker-compose.yml        # Runs mongo, backend, and frontend together
@@ -87,6 +88,9 @@ Copy `backend/.env.example` to `backend/.env` and configure:
 | `MONITOR_INTERVAL_MS` | Background check interval in ms | `300000` |
 | `MONITOR_CONCURRENCY` | Max parallel project checks per cycle | `5` |
 | `MONITOR_TIMEOUT_MS` | HTTP request timeout per check in ms | `10000` |
+| `WEBHOOK_SECRET` | HMAC-SHA256 secret for deployment webhooks | *(32+ random bytes)* |
+| `WEBHOOK_TOLERANCE_SECONDS` | Replay window in seconds for webhook timestamps | `300` |
+| `TRUST_PROXY` | Set to `1` when behind Nginx / Kubernetes / cloud LB | *(empty / `1`)* |
 
 ### 2. Frontend (`frontend/.env`)
 
@@ -146,6 +150,8 @@ Ensure `CORS_ORIGIN` in `backend/.env` includes `http://localhost:5173` so brows
   - `monitor:check-completed` (`{ projectId, status, statusCode, responseTimeMs, isReachable, errorType, checkedAt }`) — updates latest project status, check telemetry, and statistics without a page reload.
   - `incident:opened` (`{ incidentId, projectId, startedAt, status, failureCount, lastErrorType }`) — updates open incident badges and counts while deduplicating repeated/reordered events.
   - `incident:resolved` (`{ incidentId, projectId, startedAt, resolvedAt, durationMs, status, failureCount }`) — updates incident resolution details and dashboard open incident counters.
+  - `deployment:updated` (`{ id, projectId, provider, deploymentId, environment, status, deploymentUrl, commitSha, startedAt, completedAt, failureMessage, eventReceivedAt }`) — updates project deployment history and latest deployment badge without emitting raw webhook payloads or secrets.
+- **Deployment Webhooks & History:** External systems send HMAC-SHA256 signed deployment lifecycle events to `POST /api/webhooks/deployments` (`X-SignalStack-Signature`, `X-SignalStack-Timestamp`). Verified events are stored idempotently per `(project, provider, deploymentId)` and exposed via `GET /api/projects/:id/deployments`. See [docs/WEBHOOKS.md](docs/WEBHOOKS.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Reliability:** REST API and MongoDB remain the source of truth. Socket connection failures degrade gracefully to REST-only mode, and reconnection triggers REST refreshes to recover any missed events.
 
 ---

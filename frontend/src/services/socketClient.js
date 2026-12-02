@@ -6,6 +6,7 @@ export const SOCKET_EVENTS = {
   CHECK_COMPLETED: 'monitor:check-completed',
   INCIDENT_OPENED: 'incident:opened',
   INCIDENT_RESOLVED: 'incident:resolved',
+  DEPLOYMENT_UPDATED: 'deployment:updated',
 };
 
 function getCurrentOrigin() {

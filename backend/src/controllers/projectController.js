@@ -13,10 +13,16 @@ const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const MonitorCheck = require('../models/MonitorCheck');
 const Incident = require('../models/Incident');
+const Deployment = require('../models/Deployment');
+const {
+  ALLOWED_ENVIRONMENTS,
+  ALLOWED_STATUSES,
+} = require('../config/deploymentConstants');
 const { isValidHttpUrl } = require('../utils/urlValidator');
 const { SsrfBlockedError, checkWebsiteHealth } = require('../services/monitoringService');
 const { parseStatsPeriod, getProjectMonitoringStats } = require('../services/statsService');
 const { safeProcessCheckForIncident } = require('../services/incidentService');
+const { toSafeDeployment } = require('../services/deploymentService');
 const realtimeService = require('../services/realtimeService');
 
 // ─── Validation & Formatting Helpers ─────────────────────────────────────────
@@ -726,6 +732,179 @@ async function getProjectIncidents(req, res) {
   }
 }
 
+// ─── GET /api/projects/:id/deployments ───────────────────────────────────────
+
+async function requireOwnedProject(req, res) {
+  const ownerId = req.user && req.user.id;
+  if (!ownerId) {
+    res.status(401).json({
+      success: false,
+      message: 'Authentication required.',
+    });
+    return null;
+  }
+
+  const { id } = req.params;
+  if (!isValidProjectId(id)) {
+    res.status(400).json({
+      success: false,
+      message: 'Invalid project ID.',
+    });
+    return null;
+  }
+
+  const project = await Project.findOne({ _id: id, owner: ownerId });
+  if (!project) {
+    res.status(404).json({
+      success: false,
+      message: 'Project not found.',
+    });
+    return null;
+  }
+
+  return project;
+}
+
+function parseDeploymentFilters(query = {}) {
+  const filter = {};
+
+  if (query.status !== undefined && query.status !== '') {
+    if (typeof query.status !== 'string' || !ALLOWED_STATUSES.includes(query.status.trim().toLowerCase())) {
+      return {
+        error: `Invalid status filter. Supported values: ${ALLOWED_STATUSES.join(', ')}.`,
+      };
+    }
+    filter.status = query.status.trim().toLowerCase();
+  }
+
+  if (query.environment !== undefined && query.environment !== '') {
+    if (
+      typeof query.environment !== 'string' ||
+      !ALLOWED_ENVIRONMENTS.includes(query.environment.trim().toLowerCase())
+    ) {
+      return {
+        error: `Invalid environment filter. Supported values: ${ALLOWED_ENVIRONMENTS.join(', ')}.`,
+      };
+    }
+    filter.environment = query.environment.trim().toLowerCase();
+  }
+
+  return { filter };
+}
+
+/**
+ * Retrieves paginated deployment webhook events (newest first) for an owned project.
+ * Supports optional status and environment query filters.
+ */
+async function getProjectDeployments(req, res) {
+  const paginationResult = parsePaginationParams(req.query);
+  if (paginationResult.error) {
+    return res.status(400).json({
+      success: false,
+      message: paginationResult.error,
+    });
+  }
+
+  const filterResult = parseDeploymentFilters(req.query);
+  if (filterResult.error) {
+    return res.status(400).json({
+      success: false,
+      message: filterResult.error,
+    });
+  }
+
+  const { page, limit } = paginationResult;
+  const skip = (page - 1) * limit;
+
+  try {
+    const project = await requireOwnedProject(req, res);
+    if (!project) {
+      return undefined;
+    }
+
+    const queryFilter = {
+      project: project._id,
+      owner: project.owner,
+      ...filterResult.filter,
+    };
+
+    const [deployments, totalRecords] = await Promise.all([
+      Deployment.find(queryFilter)
+        .sort({ eventReceivedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+      Deployment.countDocuments(queryFilter),
+    ]);
+
+    const safeDeployments = deployments.map(toSafeDeployment);
+    const totalPages = totalRecords === 0 ? 0 : Math.ceil(totalRecords / limit);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        deployments: safeDeployments,
+        pagination: {
+          page,
+          limit,
+          totalRecords,
+          totalPages,
+        },
+      },
+    });
+  } catch (error) {
+    return handleProjectError(res, 'deployments history', error);
+  }
+}
+
+/**
+ * Retrieves a single deployment event (by MongoDB _id or provider deploymentId)
+ * strictly within a project owned by req.user.id.
+ */
+async function getProjectDeploymentById(req, res) {
+  const rawDeploymentId = req.params?.deploymentId;
+  if (
+    typeof rawDeploymentId !== 'string' ||
+    rawDeploymentId.trim().length === 0 ||
+    rawDeploymentId.trim().length > 128 ||
+    !/^[a-zA-Z0-9._:-]+$/.test(rawDeploymentId.trim())
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid deployment identifier.',
+    });
+  }
+
+  const deploymentKey = rawDeploymentId.trim();
+
+  try {
+    const project = await requireOwnedProject(req, res);
+    if (!project) {
+      return undefined;
+    }
+
+    const lookupFilter = isValidProjectId(deploymentKey)
+      ? { _id: deploymentKey, project: project._id, owner: project.owner }
+      : { deploymentId: deploymentKey, project: project._id, owner: project.owner };
+
+    const deployment = await Deployment.findOne(lookupFilter);
+    if (!deployment) {
+      return res.status(404).json({
+        success: false,
+        message: 'Deployment not found.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        deployment: toSafeDeployment(deployment),
+      },
+    });
+  } catch (error) {
+    return handleProjectError(res, 'deployment retrieval', error);
+  }
+}
+
 module.exports = {
   createProject,
   getProjects,
@@ -736,4 +915,6 @@ module.exports = {
   getProjectChecks,
   getProjectStats,
   getProjectIncidents,
+  getProjectDeployments,
+  getProjectDeploymentById,
 };

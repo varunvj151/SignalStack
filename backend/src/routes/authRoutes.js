@@ -11,15 +11,15 @@
 //   URLs live under /api/auth, without needing to know the details.
 
 const express = require('express');
+const { authRateLimiter } = require('../middleware/rateLimitMiddleware');
 const { register, login } = require('../controllers/authController');
 
 const router = express.Router();
 
 // POST /api/auth/register
-// (Full path is /api/auth/register because the router is mounted at /api/auth)
-router.post('/register', register);
+router.post('/register', authRateLimiter, register);
 
 // POST /api/auth/login
-router.post('/login', login);
+router.post('/login', authRateLimiter, login);
 
 module.exports = router;

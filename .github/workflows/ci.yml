@@ -72,6 +72,7 @@ jobs:
       - name: Validate Docker Compose configuration
         env:
           JWT_SECRET: ci-config-validation-placeholder
+          WEBHOOK_SECRET: ci-webhook-validation-placeholder
         run: docker compose config -q
 
       - name: Build backend Docker image
@@ -84,3 +85,13 @@ jobs:
             --build-arg VITE_SOCKET_URL=http://localhost:5000 \
             -t signalstack-frontend:ci \
             ./frontend
+
+  kubernetes-validate:
+    name: Kubernetes Manifest Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Render Kubernetes Kustomize bundle
+        run: kubectl kustomize infrastructure/kubernetes > /dev/null

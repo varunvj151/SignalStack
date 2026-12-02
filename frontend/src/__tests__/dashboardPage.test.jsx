@@ -327,6 +327,19 @@ describe('DashboardPage — Monitoring Overview, CRUD, Manual Checks & Real-Time
     await waitFor(() => {
       expect(projectService.listProjects.mock.calls.length).toBeGreaterThan(callsBeforeReconnect);
     });
+
+    // 5. deployment:updated updates owned ProjectCard latest deployment badge only
+    triggerSocketEvent('deployment:updated', {
+      id: 'dep-99',
+      projectId: 'p1',
+      provider: 'generic',
+      deploymentId: 'dep_live_99',
+      environment: 'production',
+      status: 'succeeded',
+      eventReceivedAt: '2026-12-02T12:10:00.000Z',
+    });
+    expect(await screen.findByText('Latest deploy:')).toBeInTheDocument();
+    expect(screen.getByText('SUCCEEDED')).toBeInTheDocument();
   });
 
   it('keeps dashboard functional if Socket.IO reports an error and displays REST errors safely', async () => {

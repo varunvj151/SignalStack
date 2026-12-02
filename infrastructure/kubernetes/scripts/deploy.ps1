@@ -10,6 +10,9 @@
   If omitted and neither `signalstack-secret` nor `secret.local.yaml` exists, the script stops cleanly
   without deploying an insecure placeholder secret.
 
+.PARAMETER WebhookSecret
+  Optional HMAC webhook verification secret stored in `signalstack-secret` alongside `JWT_SECRET`.
+
 .PARAMETER SkipWait
   Skip waiting for rollout readiness after applying manifests.
 #>
@@ -17,6 +20,7 @@
 param(
   [string]$Namespace = "signalstack",
   [string]$JwtSecret = "",
+  [string]$WebhookSecret = "",
   [switch]$SkipWait
 )
 
@@ -53,7 +57,11 @@ $ErrorActionPreference = $prevErrorAction
 if (-not $secretExists) {
   if (-not [string]::IsNullOrWhiteSpace($JwtSecret)) {
     Write-Host "==> Creating signalstack-secret from -JwtSecret..." -ForegroundColor Cyan
-    kubectl create secret generic signalstack-secret -n $Namespace "--from-literal=JWT_SECRET=$JwtSecret"
+    $secretArgs = @("create", "secret", "generic", "signalstack-secret", "-n", $Namespace, "--from-literal=JWT_SECRET=$JwtSecret")
+    if (-not [string]::IsNullOrWhiteSpace($WebhookSecret)) {
+      $secretArgs += "--from-literal=WEBHOOK_SECRET=$WebhookSecret"
+    }
+    kubectl @secretArgs
     if ($LASTEXITCODE -ne 0) { throw "Failed to create signalstack-secret." }
   } elseif (Test-Path $LocalSecretFile) {
     Write-Host "==> Applying gitignored secret.local.yaml..." -ForegroundColor Cyan
@@ -63,8 +71,8 @@ if (-not $secretExists) {
     Write-Host ""
     Write-Host "ERROR: Kubernetes Secret 'signalstack-secret' is missing in namespace '$Namespace'." -ForegroundColor Red
     Write-Host "Create it safely first (never commit secret values), then re-run this script:" -ForegroundColor Yellow
-    Write-Host "  kubectl create secret generic signalstack-secret -n $Namespace --from-literal=JWT_SECRET=`"YOUR_RANDOM_64_CHAR_HEX_SECRET`""
-    Write-Host "Or pass -JwtSecret `"YOUR_RANDOM_64_CHAR_HEX_SECRET`" to deploy.ps1."
+    Write-Host "  kubectl create secret generic signalstack-secret -n $Namespace --from-literal=JWT_SECRET=`"YOUR_JWT_SECRET`" --from-literal=WEBHOOK_SECRET=`"YOUR_WEBHOOK_SECRET`""
+    Write-Host "Or pass -JwtSecret `"YOUR_JWT_SECRET`" -WebhookSecret `"YOUR_WEBHOOK_SECRET`" to deploy.ps1."
     exit 1
   }
 } else {

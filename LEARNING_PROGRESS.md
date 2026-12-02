@@ -236,6 +236,18 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
+### Lesson 15 — Deployment Webhooks, Security Hardening & Production Readiness ✅
+**Status:** Completed (Final Batch)  
+**What Was Built:**
+- `Deployment` Mongoose model (`backend/src/models/Deployment.js`) with unique `(project, provider, deploymentId)` compound index, validation, and ownership indexes.
+- Provider-neutral HMAC-SHA256 webhook ingestion (`POST /api/webhooks/deployments`) via extensible `webhookAdapters/` (`genericAdapter.js`): constant-time `crypto.timingSafeEqual` verification on raw `64 KiB` bodies before JSON parsing, replay timestamp tolerance (`300s`), duplicate delivery ID / regression idempotency, and DB-verified project ownership.
+- Ownership-protected `GET /api/projects/:id/deployments` (paginated, status/environment filtered) and `GET /api/projects/:id/deployments/:deploymentId`, plus Socket.IO `deployment:updated` live delivery to owner rooms.
+- Frontend `DeploymentList` component + `ProjectDetailPage` filtering/pagination/live updates + `ProjectCard` latest deployment badge (`StatusBadge` updated for `succeeded`, `failed`, `in_progress`, `queued`, `canceled`).
+- Final security hardening in `backend/src/app.js`: Helmet HTTP security headers, `express-rate-limit` on `/api/auth`, `/api/webhooks`, and `/api/projects/:id/check`, `100 KiB` JSON limit, `TRUST_PROXY` support, and centralized JSON error handling.
+- Added [docs/WEBHOOKS.md](docs/WEBHOOKS.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and expanded backend Jest, frontend Vitest, and CI validation.
+
+---
+
 ## Notes & Reflections
 
 > Add personal notes, questions, and "aha moments" here as you progress through the lessons.

@@ -10,6 +10,7 @@ export default function ProjectCard({
   project,
   latestCheck = null,
   openIncident = null,
+  latestDeployment = null,
   isChecking = false,
   checkError = '',
   partialError = '',
@@ -87,6 +88,23 @@ export default function ProjectCard({
           <p className="mt-3 rounded border border-red-100 bg-red-50/70 px-2.5 py-1.5 text-xs text-red-700">
             {describeCheckOutcome(latestCheck)}
           </p>
+        )}
+
+        {latestDeployment && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium text-slate-700">Latest deploy:</span>
+              <StatusBadge status={latestDeployment.status} />
+              <span>{latestDeployment.environment || 'production'}</span>
+            </div>
+            <span>
+              {formatTimestamp(
+                latestDeployment.completedAt ||
+                  latestDeployment.startedAt ||
+                  latestDeployment.eventReceivedAt
+              )}
+            </span>
+          </div>
         )}
 
         {partialError && (

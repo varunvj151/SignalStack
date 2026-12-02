@@ -197,4 +197,45 @@ describe('realtimeService', () => {
     expect(failingEmitOk).toBe(false);
     expect(errorSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should emit deployment:updated strictly to the owner room and strip secrets/raw payloads', () => {
+    const emitMock = jest.fn();
+    const toMock = jest.fn(() => ({ emit: emitMock }));
+
+    realtimeService.setSocketServer({ to: toMock });
+
+    const ok = realtimeService.emitDeploymentUpdated('user-1', {
+      _id: 'dep-rec-1',
+      project: 'proj-1',
+      provider: 'generic',
+      deploymentId: 'dep_999',
+      environment: 'production',
+      status: 'failed',
+      deploymentUrl: 'https://fail.example.com',
+      commitSha: '12345678',
+      startedAt: new Date('2026-12-02T10:00:00.000Z'),
+      completedAt: new Date('2026-12-02T10:01:00.000Z'),
+      failureMessage: 'Health check failed after deploy',
+      eventReceivedAt: new Date('2026-12-02T10:01:02.000Z'),
+      webhookSecret: 'should-not-leak',
+      rawPayload: { secret: 'nope' },
+    });
+
+    expect(ok).toBe(true);
+    expect(toMock).toHaveBeenCalledWith('user:user-1');
+    expect(emitMock).toHaveBeenCalledWith('deployment:updated', {
+      id: 'dep-rec-1',
+      projectId: 'proj-1',
+      provider: 'generic',
+      deploymentId: 'dep_999',
+      environment: 'production',
+      status: 'failed',
+      deploymentUrl: 'https://fail.example.com',
+      commitSha: '12345678',
+      startedAt: '2026-12-02T10:00:00.000Z',
+      completedAt: '2026-12-02T10:01:00.000Z',
+      failureMessage: 'Health check failed after deploy',
+      eventReceivedAt: '2026-12-02T10:01:02.000Z',
+    });
+  });
 });

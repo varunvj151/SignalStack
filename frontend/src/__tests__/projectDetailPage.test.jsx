@@ -66,6 +66,10 @@ describe('ProjectDetailPage — Stats, History, Incidents, Manual Checks & Real-
       url: 'https://musifyq.netlify.app',
       description: 'Music app',
     });
+    projectService.getProjectDeployments.mockResolvedValue({
+      deployments: [],
+      pagination: { page: 1, limit: 10, totalRecords: 0, totalPages: 0 },
+    });
   });
 
   it('displays null uptime and null latency as N/A (never 0%), explains check-based uptime, and switches periods', async () => {
@@ -366,5 +370,116 @@ describe('ProjectDetailPage — Stats, History, Incidents, Manual Checks & Real-
     expect(await screen.findByRole('heading', { name: 'Partial OK' })).toBeInTheDocument();
     expect(await screen.findByText('Stats unavailable')).toBeInTheDocument();
     expect(screen.getByText('21 ms')).toBeInTheDocument();
+  });
+
+  it('displays deployment history, handles filters/errors, and updates live on deployment:updated events', async () => {
+    const user = userEvent.setup();
+
+    projectService.getProjectStats.mockResolvedValue({
+      period: '24h',
+      totalChecks: 0,
+      successfulChecks: 0,
+      failedChecks: 0,
+      uptimePercentage: null,
+      averageResponseTimeMs: null,
+    });
+    projectService.getProjectChecks.mockResolvedValue({
+      checks: [],
+      latestCheck: null,
+      pagination: { page: 1, limit: 10, totalRecords: 0, totalPages: 0 },
+    });
+    projectService.getProjectIncidents.mockResolvedValue({
+      incidents: [],
+      pagination: { page: 1, limit: 10, totalRecords: 0, totalPages: 0 },
+    });
+    projectService.getProjectDeployments
+      .mockResolvedValueOnce({
+        deployments: [
+          {
+            id: 'dep-doc-1',
+            project: PROJECT_ID,
+            provider: 'generic',
+            deploymentId: 'dep_live_1',
+            environment: 'production',
+            status: 'in_progress',
+            deploymentUrl: null,
+            commitSha: '1234567abcdef',
+            startedAt: '2026-12-02T11:00:00.000Z',
+            eventReceivedAt: '2026-12-02T11:00:01.000Z',
+          },
+        ],
+        pagination: { page: 1, limit: 10, totalRecords: 1, totalPages: 1 },
+      })
+      .mockResolvedValueOnce({
+        deployments: [
+          {
+            id: 'dep-doc-1',
+            project: PROJECT_ID,
+            provider: 'generic',
+            deploymentId: 'dep_live_1',
+            environment: 'production',
+            status: 'succeeded',
+            deploymentUrl: 'https://live.example.com',
+            commitSha: '1234567abcdef',
+            startedAt: '2026-12-02T11:00:00.000Z',
+            completedAt: '2026-12-02T11:01:00.000Z',
+            eventReceivedAt: '2026-12-02T11:01:01.000Z',
+          },
+        ],
+        pagination: { page: 1, limit: 10, totalRecords: 1, totalPages: 1 },
+      })
+      .mockResolvedValueOnce({
+        deployments: [],
+        pagination: { page: 1, limit: 10, totalRecords: 0, totalPages: 0 },
+      });
+
+    const { triggerSocketEvent } = renderProjectDetail();
+
+    expect(await screen.findByText('dep_live_1')).toBeInTheDocument();
+    expect(screen.getByText('IN PROGRESS')).toBeInTheDocument();
+
+    // Ignore deployment event for a different project
+    triggerSocketEvent('deployment:updated', {
+      id: 'dep-other',
+      projectId: 'different-project-id',
+      provider: 'generic',
+      deploymentId: 'dep_other_proj',
+      environment: 'production',
+      status: 'failed',
+      eventReceivedAt: '2026-12-02T11:00:30.000Z',
+    });
+    expect(screen.queryByText('dep_other_proj')).not.toBeInTheDocument();
+
+    // Real-time update transitions dep_live_1 -> SUCCEEDED with valid URL
+    triggerSocketEvent('deployment:updated', {
+      id: 'dep-doc-1',
+      projectId: PROJECT_ID,
+      provider: 'generic',
+      deploymentId: 'dep_live_1',
+      environment: 'production',
+      status: 'succeeded',
+      deploymentUrl: 'https://live.example.com',
+      commitSha: '1234567abcdef',
+      startedAt: '2026-12-02T11:00:00.000Z',
+      completedAt: '2026-12-02T11:01:00.000Z',
+      eventReceivedAt: '2026-12-02T11:01:01.000Z',
+    });
+
+    expect(await screen.findByText('SUCCEEDED')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open URL' })).toHaveAttribute(
+      'href',
+      'https://live.example.com'
+    );
+
+    // Filter deployments triggers API call with filter
+    await user.selectOptions(screen.getByLabelText('Filter deployments by status'), 'failed');
+    await waitFor(() => {
+      expect(projectService.getProjectDeployments).toHaveBeenLastCalledWith(PROJECT_ID, {
+        page: 1,
+        limit: 10,
+        status: 'failed',
+        environment: '',
+      });
+    });
   });
 });

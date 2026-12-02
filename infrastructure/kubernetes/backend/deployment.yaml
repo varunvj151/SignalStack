@@ -54,6 +54,12 @@ spec:
                 secretKeyRef:
                   name: signalstack-secret
                   key: JWT_SECRET
+            - name: WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: signalstack-secret
+                  key: WEBHOOK_SECRET
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
           resources:

@@ -22,28 +22,29 @@ This document explains how the different parts of SignalStack fit together and h
 ┌─────────────────────────────────────────────────────────────────┐
 │                   Node.js + Express Backend                     │
 │                                                                 │
-│   ┌───────────────┐  ┌──────────────────┐  ┌───────────────┐  │
-│   │  Auth Routes  │  │  Monitor Routes  │  │  Socket.IO    │  │
-│   │  /api/auth    │  │  /api/monitors   │  │  Real-time    │  │
-│   └───────────────┘  └──────────────────┘  └───────────────┘  │
-│                                                                 │
-│   ┌─────────────────────────────────────────────────────────┐  │
-│   │             Background Polling Service                  │  │
-│   │   Pings each monitored URL every N seconds              │  │
-│   │   Records response time and status code                 │  │
-│   └────────────────────────┬────────────────────────────────┘  │
-└────────────────────────────│────────────────────────────────────┘
+│   ┌───────────────┐  ┌──────────────────┐  ┌─────────────────────────┐  │
+│   │  Auth Routes  │  │ Project & Mon.   │  │ Webhooks + Socket.IO    │  │
+│   │  /api/auth    │  │ /api/projects    │  │ /api/webhooks & WS      │  │
+│   └───────────────┘  └──────────────────┘  └─────────────────────────┘  │
+│                                                                           │
+│   ┌────────────────────────────────────────────────────────────────────┐  │
+│   │  Background Monitoring Scheduler + Deployment Webhook Processor    │  │
+│   │  - SSRF-safe checks, uptime stats, incident detection/recovery     │  │
+│   │  - HMAC-SHA256 webhook verification & idempotent deploy tracking   │  │
+│   └────────────────────────┬───────────────────────────────────────────┘  │
+└────────────────────────────│──────────────────────────────────────────────┘
                              │  Mongoose (ODM)
                              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                         MongoDB Database                        │
-│                                                                 │
-│   Collections:                                                  │
-│   - users        (email, hashed password, createdAt)           │
-│   - monitors     (name, url, interval, currentStatus)          │
-│   - checks       (monitorId, responseTime, statusCode, time)   │
-│   - incidents    (monitorId, startTime, resolvedAt, notes)     │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         MongoDB Database                                │
+│                                                                         │
+│   Collections:                                                          │
+│   - users        (name, email, hashed password, timestamps)             │
+│   - projects     (name, description, url, owner, timestamps)            │
+│   - monitorchecks (project, status, statusCode, responseTimeMs, ...)    │
+│   - incidents    (project, status open/resolved, startedAt, duration)   │
+│   - deployments  (project, owner, provider, deploymentId, status, ...)  │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -157,30 +158,39 @@ Let's trace a real example: **A user logs in.**
    For every future API call (e.g., fetching monitors),
    the frontend includes the token in the Authorization header:
 
-     GET /api/monitors
+     GET /api/projects
      Headers: { Authorization: "Bearer eyJhbGci..." }
 
-   The backend verifies the token before responding.
+   The backend verifies the JWT before responding and scopes all queries by `owner`.
 ```
+
+---
+
+## Complete End-to-End Platform Flow
+
+1. **Project Registration & Ownership:** An authenticated user creates a project (`POST /api/projects`) with a validated HTTP/HTTPS target URL.
+2. **Scheduled & Manual Health Probing:** The backend monitoring scheduler (`monitoringScheduler.js`) and manual `Check Now` endpoint probe public targets safely through `ssrfGuard.js` (DNS resolution checks + IP pinning + no redirect following + body discard) and store `MonitorCheck` records.
+3. **Statistics & Incident Lifecycle:** Rolling `24h` / `7d` / `30d` uptime statistics aggregate `MonitorCheck` results, while `incidentService` atomically opens an `Incident` on first failure (`status: 'open'`) and resolves it on recovery (`status: 'resolved'`, `durationMs`).
+4. **Live Socket.IO Updates:** After DB persistence, `realtimeService` pushes sanitized events (`monitor:check-completed`, `incident:opened`, `incident:resolved`, and `deployment:updated`) strictly to the authenticated owner's private `user:<id>` room.
+5. **Deployment Webhook Pipeline:** External CI/CD or provider automation sends signed JSON to `POST /api/webhooks/deployments` (`X-SignalStack-Signature`, `X-SignalStack-Timestamp`). After HMAC-SHA256 verification and replay protection, `deploymentService` verifies the target `Project` exists in MongoDB, updates or creates a `Deployment` record idempotently, and emits `deployment:updated` to the dashboard.
 
 ---
 
 ## Real-Time Flow (Socket.IO)
 
-Standard HTTP is a **request/response** model — the client asks, the server answers, the connection closes. This is fine for fetching data, but it means the client has to keep asking ("polling") to see updates.
+Standard HTTP handles initial loading and mutations, while authenticated Socket.IO WebSockets (`{ auth: { token } }`) push live changes cleanly:
 
-**WebSockets** solve this by keeping the connection open so the **server can push data to the client at any time**.
-
-```
-BACKEND Polling Service
-  → pings https://api.example.com every 60 seconds
-  → records: { status: "down", responseTime: null, time: "..." }
-  → emits a Socket.IO event: "monitor:status_changed"
+```text
+BACKEND Monitoring / Webhook Service
+  → persists MonitorCheck / Incident / Deployment in MongoDB
+  → emits sanitized event to room `user:<ownerId>`:
+      - monitor:check-completed
+      - incident:opened / incident:resolved
+      - deployment:updated
 
 FRONTEND (React, Socket.IO client)
-  → listening for "monitor:status_changed"
-  → receives the event instantly
-  → updates the UI without any page refresh
+  → connects when authenticated and listens in DashboardPage & ProjectDetailPage
+  → updates UI immediately and re-fetches authoritative REST data on reconnect
 ```
 
 ---
@@ -207,7 +217,7 @@ The backend reads these using the `dotenv` library: `process.env.JWT_SECRET`.
 | `frontend/` | React app — everything the user sees (plus Nginx image & static SPA bundle) |
 | `backend/` | Express API — business logic, scheduler, Socket.IO, database access |
 | `infrastructure/` | Kubernetes manifests and Minikube helper scripts (`infrastructure/kubernetes/`) |
-| `docs/` | Architecture overview (`ARCHITECTURE.md`) and Kubernetes deployment guide (`KUBERNETES.md`) |
+| `docs/` | Architecture (`ARCHITECTURE.md`), webhooks (`WEBHOOKS.md`), Kubernetes (`KUBERNETES.md`), and production readiness (`DEPLOYMENT.md`) |
 
 ---
 
@@ -219,4 +229,4 @@ The backend reads these using the `dotenv` library: `process.env.JWT_SECRET`.
    - `signalstack-mongo` StatefulSet (`1Gi` PVC, headless Service, internal only).
    - `signalstack-backend` Deployment (`replicas: 1` due to in-process `monitoringScheduler`, `ClusterIP:5000`, internal only).
    - `signalstack-frontend` Deployment (`replicas: 2`, `NodePort: 30173`) using a Kubernetes Nginx ConfigMap to proxy `/api/` and `/socket.io/` internally to `signalstack-backend:5000`.
-   - Full guide: [KUBERNETES.md](./KUBERNETES.md).
+   - Guides: [WEBHOOKS.md](./WEBHOOKS.md), [KUBERNETES.md](./KUBERNETES.md), and [DEPLOYMENT.md](./DEPLOYMENT.md).

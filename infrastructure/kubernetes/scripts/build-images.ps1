@@ -41,21 +41,44 @@ if ($dockerExit -ne 0) {
 $BackendImage = "signalstack-backend:$Tag"
 $FrontendImage = "signalstack-frontend:$Tag"
 
-Write-Host "==> Building backend image: $BackendImage" -ForegroundColor Cyan
-docker build -t $BackendImage $BackendDir
-if ($LASTEXITCODE -ne 0) {
-  throw "Backend Docker build failed. On Windows OneDrive folders, ensure project files are 'Always keep on this device' if BuildKit reports 'invalid file request'."
+function Invoke-DockerBuild {
+  param(
+    [string[]]$BuildArgs,
+    [string]$Label
+  )
+
+  Write-Host "==> Building $Label..." -ForegroundColor Cyan
+  $prevErrorAction = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  docker build @BuildArgs
+  $exitCode = $LASTEXITCODE
+  $ErrorActionPreference = $prevErrorAction
+
+  if ($exitCode -ne 0) {
+    Write-Host "BuildKit failed for $Label; retrying with DOCKER_BUILDKIT=0 (Windows OneDrive compatibility)..." -ForegroundColor Yellow
+    $prevBk = $env:DOCKER_BUILDKIT
+    $env:DOCKER_BUILDKIT = "0"
+    try {
+      docker build @BuildArgs
+      $exitCode = $LASTEXITCODE
+    } finally {
+      if ($null -eq $prevBk) { Remove-Item Env:DOCKER_BUILDKIT -ErrorAction SilentlyContinue }
+      else { $env:DOCKER_BUILDKIT = $prevBk }
+    }
+  }
+
+  if ($exitCode -ne 0) {
+    throw "Docker build failed for $Label."
+  }
 }
 
-Write-Host "==> Building frontend image for Kubernetes reverse-proxy mode: $FrontendImage" -ForegroundColor Cyan
-docker build `
-  --build-arg "VITE_API_BASE_URL=/" `
-  --build-arg "VITE_SOCKET_URL=/" `
-  -t $FrontendImage `
+Invoke-DockerBuild -Label "backend image: $BackendImage" -BuildArgs @("-t", $BackendImage, $BackendDir)
+Invoke-DockerBuild -Label "frontend image for Kubernetes reverse-proxy mode: $FrontendImage" -BuildArgs @(
+  "--build-arg", "VITE_API_BASE_URL=/",
+  "--build-arg", "VITE_SOCKET_URL=/",
+  "-t", $FrontendImage,
   $FrontendDir
-if ($LASTEXITCODE -ne 0) {
-  throw "Frontend Docker build failed. On Windows OneDrive folders, ensure project files are 'Always keep on this device' if BuildKit reports 'invalid file request'."
-}
+)
 
 if ($SkipMinikubeLoad) {
   Write-Host "Skipping Minikube image load (-SkipMinikubeLoad set)." -ForegroundColor Yellow

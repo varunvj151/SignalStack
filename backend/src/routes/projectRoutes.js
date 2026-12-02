@@ -6,6 +6,7 @@
 
 const express = require('express');
 const authMiddleware = require('../middleware/authMiddleware');
+const { checkRateLimiter } = require('../middleware/rateLimitMiddleware');
 const {
   createProject,
   getProjects,
@@ -16,6 +17,8 @@ const {
   getProjectChecks,
   getProjectStats,
   getProjectIncidents,
+  getProjectDeployments,
+  getProjectDeploymentById,
 } = require('../controllers/projectController');
 
 const router = express.Router();
@@ -28,9 +31,11 @@ router.get('/', getProjects);
 router.get('/:id', getProjectById);
 router.put('/:id', updateProject);
 router.delete('/:id', deleteProject);
-router.post('/:id/check', checkProjectHealth);
+router.post('/:id/check', checkRateLimiter, checkProjectHealth);
 router.get('/:id/checks', getProjectChecks);
 router.get('/:id/stats', getProjectStats);
 router.get('/:id/incidents', getProjectIncidents);
+router.get('/:id/deployments', getProjectDeployments);
+router.get('/:id/deployments/:deploymentId', getProjectDeploymentById);
 
 module.exports = router;

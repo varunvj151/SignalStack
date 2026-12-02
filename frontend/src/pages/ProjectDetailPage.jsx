@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CheckHistory from '../components/CheckHistory';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DeploymentList from '../components/DeploymentList';
 import ErrorMessage from '../components/ErrorMessage';
 import IncidentList from '../components/IncidentList';
 import LoadingState from '../components/LoadingState';
@@ -14,6 +15,7 @@ import {
   deleteProject,
   getProjectById,
   getProjectChecks,
+  getProjectDeployments,
   getProjectIncidents,
   getProjectStats,
   triggerProjectCheck,
@@ -63,6 +65,18 @@ export default function ProjectDetailPage() {
   const [incidentsLoading, setIncidentsLoading] = useState(true);
   const [incidentsError, setIncidentsError] = useState('');
 
+  const [deployments, setDeployments] = useState([]);
+  const [deploymentsPagination, setDeploymentsPagination] = useState({
+    page: 1,
+    limit: PAGE_LIMIT,
+    totalRecords: 0,
+    totalPages: 0,
+  });
+  const [deploymentStatusFilter, setDeploymentStatusFilter] = useState('');
+  const [deploymentEnvironmentFilter, setDeploymentEnvironmentFilter] = useState('');
+  const [deploymentsLoading, setDeploymentsLoading] = useState(true);
+  const [deploymentsError, setDeploymentsError] = useState('');
+
   const inFlightCheckRef = useRef(false);
   const [isChecking, setIsChecking] = useState(false);
   const [manualCheckError, setManualCheckError] = useState('');
@@ -80,6 +94,12 @@ export default function ProjectDetailPage() {
   checksPageRef.current = checksPagination.page;
   const incidentsPageRef = useRef(1);
   incidentsPageRef.current = incidentsPagination.page;
+  const deploymentsPageRef = useRef(1);
+  deploymentsPageRef.current = deploymentsPagination.page;
+  const deploymentStatusRef = useRef('');
+  deploymentStatusRef.current = deploymentStatusFilter;
+  const deploymentEnvironmentRef = useRef('');
+  deploymentEnvironmentRef.current = deploymentEnvironmentFilter;
   const statsPeriodRef = useRef('24h');
   statsPeriodRef.current = statsPeriod;
 
@@ -140,6 +160,35 @@ export default function ProjectDetailPage() {
     [id]
   );
 
+  const fetchDeployments = useCallback(
+    async (
+      page = deploymentsPageRef.current,
+      status = deploymentStatusRef.current,
+      environment = deploymentEnvironmentRef.current,
+      { silent = false } = {}
+    ) => {
+      if (!silent) setDeploymentsLoading(true);
+      setDeploymentsError('');
+      try {
+        const data = await getProjectDeployments(id, {
+          page,
+          limit: PAGE_LIMIT,
+          status,
+          environment,
+        });
+        setDeployments(data?.deployments || []);
+        setDeploymentsPagination(
+          data?.pagination || { page, limit: PAGE_LIMIT, totalRecords: 0, totalPages: 0 }
+        );
+      } catch (error) {
+        setDeploymentsError(extractApiErrorMessage(error, 'Failed to load deployments.'));
+      } finally {
+        setDeploymentsLoading(false);
+      }
+    },
+    [id]
+  );
+
   const loadAll = useCallback(
     async ({ silent = false } = {}) => {
       if (!silent) setProjectLoading(true);
@@ -154,18 +203,27 @@ export default function ProjectDetailPage() {
           fetchStats(statsPeriodRef.current, { silent }),
           fetchChecks(checksPageRef.current, { silent }),
           fetchIncidents(incidentsPageRef.current, { silent }),
+          fetchDeployments(
+            deploymentsPageRef.current,
+            deploymentStatusRef.current,
+            deploymentEnvironmentRef.current,
+            { silent }
+          ),
         ]);
       } catch (error) {
         setProjectError(extractApiErrorMessage(error, 'Failed to load project details.'));
         setProjectLoading(false);
       }
     },
-    [fetchChecks, fetchIncidents, fetchStats, id]
+    [fetchChecks, fetchDeployments, fetchIncidents, fetchStats, id]
   );
 
   useEffect(() => {
     setChecksPagination({ page: 1, limit: PAGE_LIMIT, totalRecords: 0, totalPages: 0 });
     setIncidentsPagination({ page: 1, limit: PAGE_LIMIT, totalRecords: 0, totalPages: 0 });
+    setDeploymentsPagination({ page: 1, limit: PAGE_LIMIT, totalRecords: 0, totalPages: 0 });
+    setDeploymentStatusFilter('');
+    setDeploymentEnvironmentFilter('');
     setManualCheckResult(null);
     setManualCheckError('');
     loadAll();
@@ -272,12 +330,61 @@ export default function ProjectDetailPage() {
       }
     });
 
+    const unsubDeployment = subscribe(SOCKET_EVENTS.DEPLOYMENT_UPDATED, (event) => {
+      if (event?.projectId !== id || !event?.deploymentId) {
+        return;
+      }
+
+      const activeStatus = deploymentStatusRef.current;
+      const activeEnv = deploymentEnvironmentRef.current;
+      const matchesFilters =
+        (!activeStatus || activeStatus === event.status) &&
+        (!activeEnv || activeEnv === event.environment);
+
+      if (deploymentsPageRef.current === 1 && matchesFilters) {
+        setDeployments((prev) => {
+          const eventKey = event.id || event.deploymentId;
+          const nextItem = {
+            id: event.id,
+            project: event.projectId,
+            provider: event.provider || 'generic',
+            deploymentId: event.deploymentId,
+            environment: event.environment || 'production',
+            status: event.status,
+            deploymentUrl: event.deploymentUrl ?? null,
+            commitSha: event.commitSha ?? null,
+            startedAt: event.startedAt ?? null,
+            completedAt: event.completedAt ?? null,
+            failureMessage: event.failureMessage ?? null,
+            eventReceivedAt: event.eventReceivedAt,
+          };
+
+          const existingIdx = prev.findIndex(
+            (item) => (item.id && item.id === eventKey) || item.deploymentId === event.deploymentId
+          );
+
+          if (existingIdx >= 0) {
+            const copy = prev.slice();
+            copy[existingIdx] = nextItem;
+            return copy;
+          }
+
+          return [nextItem, ...prev].slice(0, PAGE_LIMIT);
+        });
+      }
+
+      if (deploymentsPageRef.current === 1) {
+        void fetchDeployments(1, activeStatus, activeEnv, { silent: true });
+      }
+    });
+
     return () => {
       unsubCheck();
       unsubOpened();
       unsubResolved();
+      unsubDeployment();
     };
-  }, [fetchChecks, fetchIncidents, fetchStats, id, subscribe]);
+  }, [fetchChecks, fetchDeployments, fetchIncidents, fetchStats, id, subscribe]);
 
   const handleCheckNow = async () => {
     if (inFlightCheckRef.current) {
@@ -484,6 +591,34 @@ export default function ProjectDetailPage() {
         error={incidentsError}
         onPageChange={(nextPage) => void fetchIncidents(nextPage)}
         onRetry={() => void fetchIncidents(incidentsPagination.page)}
+      />
+
+      {/* Paginated Deployment Events */}
+      <DeploymentList
+        deployments={deployments}
+        pagination={deploymentsPagination}
+        statusFilter={deploymentStatusFilter}
+        environmentFilter={deploymentEnvironmentFilter}
+        isLoading={deploymentsLoading}
+        error={deploymentsError}
+        onStatusFilterChange={(nextStatus) => {
+          setDeploymentStatusFilter(nextStatus);
+          void fetchDeployments(1, nextStatus, deploymentEnvironmentRef.current);
+        }}
+        onEnvironmentFilterChange={(nextEnv) => {
+          setDeploymentEnvironmentFilter(nextEnv);
+          void fetchDeployments(1, deploymentStatusRef.current, nextEnv);
+        }}
+        onPageChange={(nextPage) =>
+          void fetchDeployments(nextPage, deploymentStatusFilter, deploymentEnvironmentFilter)
+        }
+        onRetry={() =>
+          void fetchDeployments(
+            deploymentsPagination.page,
+            deploymentStatusFilter,
+            deploymentEnvironmentFilter
+          )
+        }
       />
 
       {/* Paginated Check History */}

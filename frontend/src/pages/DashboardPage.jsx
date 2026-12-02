@@ -70,6 +70,7 @@ export default function DashboardPage() {
           [projectId]: {
             latestCheck,
             openIncident: snapshot.openIncident,
+            latestDeployment: snapshot.latestDeployment || current?.latestDeployment || null,
             partialError: snapshot.partialError,
           },
         };
@@ -233,10 +234,51 @@ export default function DashboardPage() {
       void refreshSingleSnapshot(event.projectId);
     });
 
+    const unsubDeployment = subscribe(SOCKET_EVENTS.DEPLOYMENT_UPDATED, (event) => {
+      if (!event?.projectId || !event?.deploymentId) {
+        return;
+      }
+      const isOwnedProject = projectsRef.current.some((p) => p._id === event.projectId);
+      if (!isOwnedProject) {
+        return;
+      }
+
+      setSnapshots((prev) => {
+        const current = prev[event.projectId] || {
+          latestCheck: null,
+          openIncident: null,
+          latestDeployment: null,
+          partialError: null,
+        };
+
+        return {
+          ...prev,
+          [event.projectId]: {
+            ...current,
+            latestDeployment: {
+              id: event.id,
+              project: event.projectId,
+              provider: event.provider || 'generic',
+              deploymentId: event.deploymentId,
+              environment: event.environment || 'production',
+              status: event.status,
+              deploymentUrl: event.deploymentUrl ?? null,
+              commitSha: event.commitSha ?? null,
+              startedAt: event.startedAt ?? null,
+              completedAt: event.completedAt ?? null,
+              failureMessage: event.failureMessage ?? null,
+              eventReceivedAt: event.eventReceivedAt,
+            },
+          },
+        };
+      });
+    });
+
     return () => {
       unsubCheck();
       unsubOpened();
       unsubResolved();
+      unsubDeployment();
     };
   }, [refreshSingleSnapshot, subscribe]);
 
@@ -298,7 +340,12 @@ export default function DashboardPage() {
         setProjects((prev) => [created, ...prev]);
         setSnapshots((prev) => ({
           ...prev,
-          [created._id]: { latestCheck: null, openIncident: null, partialError: null },
+          [created._id]: {
+            latestCheck: null,
+            openIncident: null,
+            latestDeployment: null,
+            partialError: null,
+          },
         }));
         setActionSuccess({ type: 'success', message: `Created "${created.name}".` });
       }
@@ -500,6 +547,7 @@ export default function DashboardPage() {
                 project={project}
                 latestCheck={snap?.latestCheck || null}
                 openIncident={snap?.openIncident || null}
+                latestDeployment={snap?.latestDeployment || null}
                 partialError={snap?.partialError || ''}
                 isChecking={Boolean(checkingMap[project._id])}
                 checkError={checkErrors[project._id] || ''}

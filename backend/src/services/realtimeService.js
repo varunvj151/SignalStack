@@ -246,6 +246,43 @@ function emitIncidentLifecycleEvent(ownerId, incidentResult) {
   return false;
 }
 
+/**
+ * Emits `deployment:updated` strictly to the project owner's private room
+ * with sanitized, whitelisted fields only (never raw payloads or secrets).
+ *
+ * @param {*} ownerId
+ * @param {object} deployment
+ * @returns {boolean}
+ */
+function emitDeploymentUpdated(ownerId, deployment) {
+  if (!deployment || typeof deployment !== 'object') {
+    return false;
+  }
+
+  const recordId = normalizeEntityId(deployment._id ?? deployment.id);
+  const projectId = normalizeEntityId(deployment.project ?? deployment.projectId);
+  if (!recordId || !projectId || !deployment.deploymentId || !deployment.status) {
+    return false;
+  }
+
+  const payload = {
+    id: recordId,
+    projectId,
+    provider: deployment.provider || 'generic',
+    deploymentId: String(deployment.deploymentId),
+    environment: deployment.environment || 'production',
+    status: deployment.status,
+    deploymentUrl: deployment.deploymentUrl ?? null,
+    commitSha: deployment.commitSha ?? null,
+    startedAt: toIsoTimestamp(deployment.startedAt),
+    completedAt: toIsoTimestamp(deployment.completedAt),
+    failureMessage: deployment.failureMessage ?? null,
+    eventReceivedAt: toIsoTimestamp(deployment.eventReceivedAt),
+  };
+
+  return safeEmitToUser(ownerId, 'deployment:updated', payload);
+}
+
 module.exports = {
   setSocketServer,
   clearSocketServer,
@@ -256,4 +293,5 @@ module.exports = {
   emitIncidentOpened,
   emitIncidentResolved,
   emitIncidentLifecycleEvent,
+  emitDeploymentUpdated,
 };
