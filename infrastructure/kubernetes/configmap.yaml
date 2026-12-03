@@ -27,6 +27,7 @@ data:
   CORS_ORIGIN: "http://localhost:5173,http://127.0.0.1:5173,http://localhost:30173,http://127.0.0.1:30173"
 
   # Single-process monitoring scheduler settings
+  MONITOR_SCHEDULER_MODE: "internal"
   MONITOR_INTERVAL_MS: "300000"
   MONITOR_CONCURRENCY: "5"
   MONITOR_TIMEOUT_MS: "10000"

@@ -1,0 +1,4 @@
+# Copy this file to `.dev.vars` ONLY for local Wrangler development (never commit `.dev.vars`).
+BACKEND_URL=http://localhost:5000
+MONITOR_TRIGGER_SECRET=your_monitor_trigger_secret_here
+REQUEST_TIMEOUT_MS=55000

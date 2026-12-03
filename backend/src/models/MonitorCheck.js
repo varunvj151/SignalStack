@@ -60,6 +60,19 @@ const monitorCheckSchema = new mongoose.Schema(
       },
       default: null,
     },
+    executionId: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: [128, 'Execution identifier must not exceed 128 characters'],
+      set: (value) => {
+        if (typeof value !== 'string') {
+          return null;
+        }
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      },
+    },
   },
   {
     timestamps: false,
@@ -68,6 +81,16 @@ const monitorCheckSchema = new mongoose.Schema(
 
 // Supports fast newest-first history queries per project.
 monitorCheckSchema.index({ project: 1, checkedAt: -1 });
+
+// Guarantees at most one persisted check per project per scheduled executionId
+// while excluding legacy documents and manual checks (executionId: null).
+monitorCheckSchema.index(
+  { project: 1, executionId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { executionId: { $type: 'string' } },
+  }
+);
 
 const MonitorCheck =
   mongoose.models.MonitorCheck || mongoose.model('MonitorCheck', monitorCheckSchema);

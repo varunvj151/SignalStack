@@ -58,6 +58,16 @@ const incidentSchema = new mongoose.Schema(
       },
       default: null,
     },
+    lastExecutionId: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: [128, 'Execution identifier must not exceed 128 characters'],
+    },
+    recentExecutionIds: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: false,

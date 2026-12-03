@@ -15,6 +15,7 @@ const { corsMiddleware } = require('./config/cors');
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
+const internalRoutes = require('./routes/internalRoutes');
 
 const app = express();
 
@@ -61,6 +62,9 @@ app.use('/api/auth', authRoutes);
 
 // Protected Project CRUD routes: /api/projects
 app.use('/api/projects', projectRoutes);
+
+// Internal scheduler trigger route (authenticated with MONITOR_TRIGGER_SECRET)
+app.use('/api/internal', internalRoutes);
 
 // Catch-all: any route not matched above returns a 404.
 app.all('/*path', (req, res) => {

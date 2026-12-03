@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: signalstack-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONITOR_SCHEDULER_MODE
+        value: external
+      - key: MONITOR_INTERVAL_MS
+        value: "300000"
+      - key: MONITOR_CONCURRENCY
+        value: "5"
+      - key: MONITOR_TIMEOUT_MS
+        value: "10000"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: WEBHOOK_TOLERANCE_SECONDS
+        value: "300"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: MONITOR_TRIGGER_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

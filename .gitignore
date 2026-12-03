@@ -18,6 +18,9 @@
 .env.production
 .env.production.local
 *.env
+.dev.vars
+*.dev.vars
+.wrangler/
 
 
 # ───────────────────────────

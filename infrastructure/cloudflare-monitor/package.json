@@ -1,0 +1,13 @@
+{
+  "name": "signalstack-monitor-cron",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free-tier Cloudflare Workers Cron trigger for SignalStack external monitoring",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

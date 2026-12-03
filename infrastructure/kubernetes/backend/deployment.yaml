@@ -60,6 +60,12 @@ spec:
                   name: signalstack-secret
                   key: WEBHOOK_SECRET
                   optional: true
+            - name: MONITOR_TRIGGER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: signalstack-secret
+                  key: MONITOR_TRIGGER_SECRET
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
           resources:

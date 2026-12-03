@@ -68,9 +68,17 @@ const checkRateLimiter = createRateLimiter({
   message: 'Too many manual check requests. Please try again shortly.',
 });
 
+// Protect internal scheduled trigger endpoint against unexpected bursts.
+const internalTriggerRateLimiter = createRateLimiter({
+  windowMs: parsePositiveEnvInt(process.env.INTERNAL_TRIGGER_RATE_LIMIT_WINDOW_MS, 60 * 1000, 1000, 3600000),
+  limit: parsePositiveEnvInt(process.env.INTERNAL_TRIGGER_RATE_LIMIT_MAX, 30, 1, 10000),
+  message: 'Too many scheduler trigger requests. Please try again shortly.',
+});
+
 module.exports = {
   createRateLimiter,
   authRateLimiter,
   webhookRateLimiter,
   checkRateLimiter,
+  internalTriggerRateLimiter,
 };

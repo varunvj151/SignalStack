@@ -1,0 +1,20 @@
+name = "signalstack-monitor-cron"
+main = "src/index.js"
+compatibility_date = "2026-12-03"
+
+# Schedule automatic monitoring cycles every 5 minutes (UTC)
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+# Non-secret request timeout in milliseconds (fits comfortably inside Render cold-start tolerance)
+REQUEST_TIMEOUT_MS = "55000"
+# Bounded retries for transient cold-start/proxy errors (502/503/504, timeout, network error)
+MAX_RETRY_ATTEMPTS = "2"
+RETRY_DELAY_MS = "2000"
+
+# Configure BACKEND_URL via Cloudflare Workers dashboard Variables/Secrets or [vars] before deploying:
+# BACKEND_URL = "https://your-signalstack-backend.onrender.com"
+#
+# Configure the shared trigger secret as an encrypted Worker Secret (NEVER commit secrets):
+#   wrangler secret put MONITOR_TRIGGER_SECRET

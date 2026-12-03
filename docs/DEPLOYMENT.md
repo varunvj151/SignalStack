@@ -19,7 +19,10 @@ Reverse Proxy / Load Balancer (e.g. Cloud LB, Nginx, Cloudflare, Caddy, or Kuber
                                  Managed MongoDB Atlas / Replica Set (automated snapshots)
 ```
 
-**Critical scaling constraint:** Keep SignalStack backend at **1 running instance** (`replicas: 1`) until the background monitoring scheduler ([monitoringScheduler.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/services/monitoringScheduler.js)) is extracted into a distributed queue (such as BullMQ + Redis) and Socket.IO uses `@socket.io/redis-adapter`.
+**Critical scaling constraint:** Keep SignalStack backend at **1 running instance** (`replicas: 1`) until the background monitoring scheduler ([monitoringScheduler.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/services/monitoringScheduler.js)) is moved to an external coordinator and Socket.IO uses `@socket.io/redis-adapter`.
+
+> [!TIP]
+> For ₹0 free-tier deployments where the backend sleeps when idle (such as Render Free + MongoDB Atlas M0), set `MONITOR_SCHEDULER_MODE=external` with `MONITOR_TRIGGER_SECRET` and deploy the Cloudflare Workers Cron trigger documented in [docs/EXTERNAL_SCHEDULER.md](EXTERNAL_SCHEDULER.md).
 
 ---
 
@@ -42,6 +45,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `WEBHOOK_TOLERANCE_SECONDS` | Backend | Replay window in seconds (`300` recommended) |
 | `CORS_ORIGIN` | Backend | Exact HTTPS frontend origins only (e.g. `https://status.yourdomain.com`), **never `*`** |
 | `TRUST_PROXY` | Backend | Set to `1` behind a single trusted reverse proxy/LB so rate limiting reads client `X-Forwarded-For` safely |
+| `MONITOR_SCHEDULER_MODE` | Backend | `internal` (local/Docker/K8s) or `external` (disable `setInterval` and use Cloudflare Cron) |
+| `MONITOR_TRIGGER_SECRET` | Backend + Worker | Separate random 64+ hex char secret authenticating `POST /api/internal/monitor-cycle` |
 | `MONITOR_INTERVAL_MS` | Backend | Polling cadence in ms (e.g. `60000`–`300000`) |
 | `MONITOR_CONCURRENCY` | Backend | Bounded concurrent target requests (`5`, max `20`) |
 | `MONITOR_TIMEOUT_MS` | Backend | Target timeout (`10000`) |
