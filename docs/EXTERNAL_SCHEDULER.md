@@ -30,7 +30,7 @@ Render Free Backend (MONITOR_SCHEDULER_MODE=external)
 
 ## 2. Scheduler Modes (`internal` vs `external`)
 
-SignalStack resolves scheduler behavior cleanly via [monitoringScheduler.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/services/monitoringScheduler.js):
+SignalStack resolves scheduler behavior cleanly via [monitoringScheduler.js](../backend/src/services/monitoringScheduler.js):
 
 | Configuration | Mode | Behavior | Recommended Environment |
 | :--- | :--- | :--- | :--- |
@@ -46,23 +46,23 @@ Notice there is **one** monitoring/incident pipeline (`executeCycleBody` -> `mon
 Because external triggers can overlap with slow checks, retries, or container restarts, SignalStack protects cycles at three layers:
 
 1. **In-memory lock guard:** `triggerCycle()` checks `isAcquiringLock || activeCyclePromise !== null` and rejects concurrent in-process triggers immediately with **HTTP `409 Conflict`** (`status: "cycle_in_progress"`).
-2. **MongoDB atomic lease, periodic renewal & ACID transactional fencing (`SchedulerLock`):** Before starting checks, `acquireLock()` atomically claims an existing unlocked/expired [SchedulerLock.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/models/SchedulerLock.js) document without `upsert: true` (using `create()` only when the singleton lock document does not yet exist, with `$inc: { leaseGeneration: 1 }`).
+2. **MongoDB atomic lease, periodic renewal & ACID transactional fencing (`SchedulerLock`):** Before starting checks, `acquireLock()` atomically claims an existing unlocked/expired [SchedulerLock.js](../backend/src/models/SchedulerLock.js) document without `upsert: true` (using `create()` only when the singleton lock document does not yet exist, with `$inc: { leaseGeneration: 1 }`).
    - While checks run, a heartbeat timer renews `lockedUntil` periodically (`leaseDurationMs / 3` = `80s` by default for a `240s` lease) strictly scoped by `{ lockKey, holderId, leaseGeneration }`, and clears cleanly in `finally`.
    - External production mode fails closed (`HTTP 503` / startup abort) if MongoDB is disconnected, required unique indexes are unverified, or replica-set transactions are unsupported — never falling back to a local lock.
-   - All network probes run outside database locks; persistence executes sequentially per process inside a multi-document ACID transaction that atomically performs a conditional write (`$inc: { writeSequence: 1 }`) against `{ lockKey, holderId, leaseGeneration, lockedUntil: { $gt: now } }`, inserts the [MonitorCheck.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/models/MonitorCheck.js) record (`{ project, executionId }` unique partial index `{ executionId: { $type: 'string' } }`), and applies the matching [Incident.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/models/Incident.js) transition atomically. Socket.IO events emit strictly after transaction commit.
+   - All network probes run outside database locks; persistence executes sequentially per process inside a multi-document ACID transaction that atomically performs a conditional write (`$inc: { writeSequence: 1 }`) against `{ lockKey, holderId, leaseGeneration, lockedUntil: { $gt: now } }`, inserts the [MonitorCheck.js](../backend/src/models/MonitorCheck.js) record (`{ project, executionId }` unique partial index `{ executionId: { $type: 'string' } }`), and applies the matching [Incident.js](../backend/src/models/Incident.js) transition atomically. Socket.IO events emit strictly after transaction commit.
    - If a backend crashes or restarts mid-cycle (`SIGKILL`), the stale lease expires after `240000` ms (`4` minutes), allowing the next trigger to recover while already-persisted `(project, executionId)` checks are reused without duplicating rows or double-incrementing `Incident.failureCount`.
-3. **Atomic completion tracking, durable `MonitorCycleRun` & bounded `executionId` deduplication:** Durable run state (`running`, `completed`, `partial_failure`, `aborted`, `failed`) is stored in [MonitorCycleRun.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/models/MonitorCycleRun.js) (bounded 7-day operational TTL; historical `MonitorCheck`/`Incident`/`Deployment` data untouched) and inspectable via `GET /api/internal/monitor-cycles/:executionId`. Only cycles with zero internal persistence failures and zero skipped/aborted targets record `lastExecutionId` and append to the bounded `recentExecutionIds` array (last `24` completed cycles, covering ~2 hours at 5-minute intervals). Stopped cycles or partial DB write failures never mark the execution ID completed, allowing safe retries while atomic `lastExecutionId: { $ne }` / `recentExecutionIds: { $nin }` claim filters return **HTTP `200 OK`** (`status: "duplicate"`) on replays within the retention window.
+3. **Atomic completion tracking, durable `MonitorCycleRun` & bounded `executionId` deduplication:** Durable run state (`running`, `completed`, `partial_failure`, `aborted`, `failed`) is stored in [MonitorCycleRun.js](../backend/src/models/MonitorCycleRun.js) (bounded 7-day operational TTL; historical `MonitorCheck`/`Incident`/`Deployment` data untouched) and inspectable via `GET /api/internal/monitor-cycles/:executionId`. Only cycles with zero internal persistence failures and zero skipped/aborted targets record `lastExecutionId` and append to the bounded `recentExecutionIds` array (last `24` completed cycles, covering ~2 hours at 5-minute intervals). Stopped cycles or partial DB write failures never mark the execution ID completed, allowing safe retries while atomic `lastExecutionId: { $ne }` / `recentExecutionIds: { $nin }` claim filters return **HTTP `200 OK`** (`status: "duplicate"`) on replays within the retention window.
 
 ---
 
 ## 4. Security Controls
 
 - **Separate secret:** `MONITOR_TRIGGER_SECRET` MUST be generated independently from `JWT_SECRET` and `WEBHOOK_SECRET`. Never commit it or expose it to frontend `VITE_*` variables.
-- **Timing-safe comparison:** [internalController.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/controllers/internalController.js) hashes both secrets with SHA-256 and compares fixed-length digests via `crypto.timingSafeEqual`.
+- **Timing-safe comparison:** [internalController.js](../backend/src/controllers/internalController.js) hashes both secrets with SHA-256 and compares fixed-length digests via `crypto.timingSafeEqual`.
 - **No user JWT access:** Ordinary authenticated users (`Authorization: Bearer <token>`) receive **HTTP `401 Unauthorized`** on `POST /api/internal/monitor-cycle`.
 - **Fail-closed unconfigured behavior:** If `MONITOR_TRIGGER_SECRET` is missing/blank or MongoDB is disconnected, the endpoint responds **HTTP `503 Service Unavailable`**.
 - **Rate limiting:** `internalTriggerRateLimiter` bounds unexpected trigger floods (default `30` requests / `60s`, configurable via `INTERNAL_TRIGGER_RATE_LIMIT_*`).
-- **Locked Worker HTTP entrypoint:** [infrastructure/cloudflare-monitor/src/index.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/infrastructure/cloudflare-monitor/src/index.js) returns **HTTP `404`** from `fetch()`, so nobody on the public internet can trigger monitoring via the Worker URL.
+- **Locked Worker HTTP entrypoint:** [infrastructure/cloudflare-monitor/src/index.js](../infrastructure/cloudflare-monitor/src/index.js) returns **HTTP `404`** from `fetch()`, so nobody on the public internet can trigger monitoring via the Worker URL.
 
 ---
 
@@ -114,7 +114,7 @@ npx wrangler deploy
 ```
 
 > [!NOTE]
-> If your backend already runs publicly and you want `BACKEND_URL` visible in Wrangler configuration, you may alternatively set `[vars] BACKEND_URL = "https://your-signalstack-backend.onrender.com"` in [wrangler.toml](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/infrastructure/cloudflare-monitor/wrangler.toml), while keeping `MONITOR_TRIGGER_SECRET` exclusively via `wrangler secret put`.
+> If your backend already runs publicly and you want `BACKEND_URL` visible in Wrangler configuration, you may alternatively set `[vars] BACKEND_URL = "https://your-signalstack-backend.onrender.com"` in [wrangler.toml](../infrastructure/cloudflare-monitor/wrangler.toml), while keeping `MONITOR_TRIGGER_SECRET` exclusively via `wrangler secret put`.
 
 ### Step 4: Deploy Frontend to Cloudflare Pages Free
 
@@ -126,7 +126,7 @@ npx wrangler deploy
 3. Add **production build environment variables** (never `localhost`):
    - `VITE_API_BASE_URL` = `https://your-signalstack-backend.onrender.com`
    - `VITE_SOCKET_URL` = `https://your-signalstack-backend.onrender.com`
-4. **SPA routing:** Vite does not emit a root `404.html`, so Cloudflare Pages automatically serves `/index.html` with `200 OK` on nested routes (`/dashboard`, `/projects/:id`). [vite.config.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/frontend/vite.config.js) rejects `CF_PAGES=1` builds if `VITE_API_BASE_URL` or `VITE_SOCKET_URL` points to `localhost`.
+4. **SPA routing:** Vite does not emit a root `404.html`, so Cloudflare Pages automatically serves `/index.html` with `200 OK` on nested routes (`/dashboard`, `/projects/:id`). [vite.config.js](../frontend/vite.config.js) rejects `CF_PAGES=1` builds if `VITE_API_BASE_URL` or `VITE_SOCKET_URL` points to `localhost`.
 5. Copy the resulting `https://<project>.pages.dev` URL into `CORS_ORIGIN` on Render Free (`NODE_ENV=production`).
 
 ### Step 5: Real MongoDB Replica-Set Integration Tests

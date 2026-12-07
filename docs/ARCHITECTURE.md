@@ -23,8 +23,8 @@ This document explains how the different parts of SignalStack fit together and h
 │                   Node.js + Express Backend                     │
 │                                                                 │
 │   ┌───────────────┐  ┌──────────────────┐  ┌─────────────────────────┐  │
-│   │  Auth Routes  │  │ Project & Mon.   │  │ Webhooks + Socket.IO    │  │
-│   │  /api/auth    │  │ /api/projects    │  │ /api/webhooks & WS      │  │
+│   │  Auth Routes  │  │ Project & Mon.   │  │ Webhooks, Cron & Socket │  │
+│   │  /api/auth    │  │ /api/projects    │  │ /api/webhooks,/internal │  │
 │   └───────────────┘  └──────────────────┘  └─────────────────────────┘  │
 │                                                                           │
 │   ┌────────────────────────────────────────────────────────────────────┐  │
@@ -39,11 +39,13 @@ This document explains how the different parts of SignalStack fit together and h
 │                         MongoDB Database                                │
 │                                                                         │
 │   Collections:                                                          │
-│   - users        (name, email, hashed password, timestamps)             │
-│   - projects     (name, description, url, owner, timestamps)            │
-│   - monitorchecks (project, status, statusCode, responseTimeMs, ...)    │
-│   - incidents    (project, status open/resolved, startedAt, duration)   │
-│   - deployments  (project, owner, provider, deploymentId, status, ...)  │
+│   - users            (name, email, hashed password, timestamps)             │
+│   - projects         (name, description, url, owner, timestamps)            │
+│   - monitorchecks    (project, status, statusCode, executionId, ...)        │
+│   - incidents        (project, status open/resolved, failureCount, ...)     │
+│   - deployments      (project, owner, provider, deploymentId, status, ...)  │
+│   - schedulerlocks   (lockKey, holderId, leaseGeneration, writeSequence)    │
+│   - monitorcycleruns (executionId, status, persistedChecks, 7d TTL)         │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -202,7 +204,7 @@ Sensitive values like database connection strings, JWT secret keys, and API keys
 Example `.env` for the backend:
 ```
 PORT=5000
-MONGO_URI=mongodb://localhost:27017/signalstack
+MONGODB_URI=mongodb://localhost:27017/signalstack
 JWT_SECRET=a_very_long_random_secret_string
 ```
 
@@ -212,21 +214,28 @@ The backend reads these using the `dotenv` library: `process.env.JWT_SECRET`.
 
 ## Folder Responsibilities
 
-| Folder | Responsibility |
+| Folder / File | Responsibility |
 |---|---|
 | `frontend/` | React app — everything the user sees (plus Nginx image & static SPA bundle) |
-| `backend/` | Express API — business logic, scheduler, Socket.IO, database access |
-| `infrastructure/` | Kubernetes manifests and Minikube helper scripts (`infrastructure/kubernetes/`) |
-| `docs/` | Architecture (`ARCHITECTURE.md`), webhooks (`WEBHOOKS.md`), Kubernetes (`KUBERNETES.md`), and production readiness (`DEPLOYMENT.md`) |
+| `backend/` | Express API — business logic, scheduler, ACID fencing, Socket.IO, database access |
+| `infrastructure/cloudflare-monitor/` | Cloudflare Workers Cron (`*/5 * * * *`) triggering `POST /api/internal/monitor-cycle` |
+| `infrastructure/kubernetes/` | Kubernetes manifests and Minikube helper scripts |
+| `render.yaml` | Render Free Blueprint configuration for the backend service |
+| `docs/` | Architecture, external scheduler, webhooks, Kubernetes, and production readiness guides |
 
 ---
 
 ## Deployment Topologies
 
 1. **Local Development:** Vite dev server (`:5173`) + Node server (`:5000`) + MongoDB / Atlas.
-2. **Docker Compose (`docker-compose.yml`):** Single-host orchestration running `mongo:8`, `backend`, and `frontend` over a Compose bridge network.
+2. **Docker Compose (`docker-compose.yml`):** Single-host orchestration running `mongo:8 --replSet rs0`, `backend`, and `frontend` over a Compose bridge network.
 3. **Kubernetes / Minikube (`infrastructure/kubernetes/`):**
    - `signalstack-mongo` StatefulSet (`1Gi` PVC, headless Service, internal only).
    - `signalstack-backend` Deployment (`replicas: 1` due to in-process `monitoringScheduler`, `ClusterIP:5000`, internal only).
    - `signalstack-frontend` Deployment (`replicas: 2`, `NodePort: 30173`) using a Kubernetes Nginx ConfigMap to proxy `/api/` and `/socket.io/` internally to `signalstack-backend:5000`.
    - Guides: [WEBHOOKS.md](./WEBHOOKS.md), [KUBERNETES.md](./KUBERNETES.md), and [DEPLOYMENT.md](./DEPLOYMENT.md).
+4. **Free-Tier Cloud Production (₹0):**
+   - Frontend hosted on Cloudflare Pages Free (`VITE_API_BASE_URL` & `VITE_SOCKET_URL` pointing to Render).
+   - Backend hosted on Render Free (`MONITOR_SCHEDULER_MODE=external`, `TRUST_PROXY=1`).
+   - Cloudflare Workers Cron (`infrastructure/cloudflare-monitor`) invoking `/api/internal/monitor-cycle` every 5 minutes against MongoDB Atlas `M0` 3-node replica set with `SchedulerLock` lease fencing and multi-document ACID transactions.
+   - Guide: [EXTERNAL_SCHEDULER.md](./EXTERNAL_SCHEDULER.md).

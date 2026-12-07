@@ -19,7 +19,7 @@ Reverse Proxy / Load Balancer (e.g. Cloud LB, Nginx, Cloudflare, Caddy, or Kuber
                                  Managed MongoDB Atlas / Replica Set (automated snapshots)
 ```
 
-**Critical scaling constraint:** Keep SignalStack backend at **1 running instance** (`replicas: 1`) until the background monitoring scheduler ([monitoringScheduler.js](file:///c:/Users/varun/OneDrive/Documents/flutter1/SignalStack/backend/src/services/monitoringScheduler.js)) is moved to an external coordinator and Socket.IO uses `@socket.io/redis-adapter`.
+**Critical scaling constraint:** Keep SignalStack backend at **1 running instance** (`replicas: 1`) when the background monitoring scheduler ([monitoringScheduler.js](../backend/src/services/monitoringScheduler.js)) runs in-process without `@socket.io/redis-adapter` (multi-instance cron execution is protected when running in `MONITOR_SCHEDULER_MODE=external` with MongoDB `SchedulerLock` + ACID transaction fencing).
 
 > [!TIP]
 > For ₹0 free-tier deployments where the backend sleeps when idle (such as Render Free + MongoDB Atlas M0), set `MONITOR_SCHEDULER_MODE=external` with `MONITOR_TRIGGER_SECRET` and deploy the Cloudflare Workers Cron trigger documented in [docs/EXTERNAL_SCHEDULER.md](EXTERNAL_SCHEDULER.md).
@@ -59,7 +59,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 1. **Authentication & Least Privilege:** Enable SCRAM-SHA-256 authentication on MongoDB. Create an application database user with `readWrite` permissions scoped strictly to the `signalstack` database (not root `clusterAdmin`).
 2. **Network Isolation & TLS:** Enable TLS (`tls=true` / `mongodb+srv://`), and restrict database network access using VPC peering, private endpoints, Kubernetes `NetworkPolicy`, or strict Atlas IP allowlists.
-3. **Schema Indexes:** Mongoose automatically creates schema indexes (`User`, `Project`, `MonitorCheck`, `Incident` partial unique index, `Deployment` unique compound index) when models initialize in development, or explicitly via a controlled startup/maintenance check (`await Promise.all([User.syncIndexes(), Project.syncIndexes(), MonitorCheck.syncIndexes(), Incident.syncIndexes(), Deployment.syncIndexes()])`) before rolling out breaking schema changes. Test any index changes on staging first because building unique indexes rejects conflicting legacy documents.
+3. **Schema Indexes & Replica Sets:** On startup, `connectDatabase()` enforces required index creation and verification via `ensureAndVerifyRequiredIndexes()` (`createIndexes()` + `listIndexes()` assertions — avoiding blind `syncIndexes()` drops on existing data) and enforces replica-set transaction support when running in `MONITOR_SCHEDULER_MODE=external` + `NODE_ENV=production`. Back up before modifying unique index definitions.
 
 ---
 

@@ -248,6 +248,16 @@ Each lesson is a small, focused unit that builds on the previous one.
 
 ---
 
+### Lesson 16 — External Cron Scheduler, Transactional Fencing & Free-Tier Production Launch ✅
+**Status:** Completed (Live Deployment)  
+**What Was Built:**
+- Dual-mode scheduler (`internal` for local/Docker/K8s, `external` for serverless wakeups via `POST /api/internal/monitor-cycle` and `GET /api/internal/monitor-cycles/:executionId` authenticated with SHA-256 `crypto.timingSafeEqual`).
+- Hardened distributed reliability in `monitoringScheduler.js`, `SchedulerLock.js`, `MonitorCheck.js`, `Incident.js`, and `MonitorCycleRun.js`: atomic lease acquisition & periodic renewal (`holderId` + `leaseGeneration`), fail-closed startup/trigger checks when MongoDB or transactions are unavailable, multi-document ACID transaction fencing (`$inc: { writeSequence: 1 }`) before committing `MonitorCheck` + `Incident` updates, and partial unique compound index `{ project: 1, executionId: 1 }` for safe retries without duplicate checks.
+- Built free-tier Cloudflare Workers Cron trigger under `infrastructure/cloudflare-monitor/` (`*/5 * * * *`, `node --test` suite, bounded retries on `502`/`503`/`504`/timeouts, `fetch()` locked to `404`), `render.yaml` Render Free Blueprint, Compose single-node `--replSet rs0`, `CF_PAGES=1` Vite build safety guard, and real WiredTiger MongoDB replica-set integration suite (`npm run test:integration`) plus expanded 6-job CI pipeline.
+- Deployed and verified live at ₹0 cost on Cloudflare Pages Free, Render Free, Cloudflare Workers Cron, and MongoDB Atlas `M0`.
+
+---
+
 ## Notes & Reflections
 
 > Add personal notes, questions, and "aha moments" here as you progress through the lessons.
