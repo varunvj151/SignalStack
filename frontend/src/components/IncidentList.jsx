@@ -19,13 +19,13 @@ export default function IncidentList({
   const openCount = incidents.filter((item) => item.status === 'open').length;
 
   return (
-    <section aria-labelledby="incidents-heading" className="rounded-lg border border-slate-200 bg-white p-5">
+    <section aria-labelledby="incidents-heading" className="apple-card rounded-[20px] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="incidents-heading" className="text-base font-semibold text-slate-900">
+          <h2 id="incidents-heading" className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
             Incidents
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[#6e6e73]">
             {totalRecords} recorded incident{totalRecords === 1 ? '' : 's'}
             {openCount > 0 ? ` · ${openCount} open on current page` : ''}
           </p>
@@ -43,60 +43,66 @@ export default function IncidentList({
           <LoadingState message="Loading incidents..." />
         </div>
       ) : incidents.length === 0 ? (
-        <p className="mt-4 rounded-md border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
+        <p className="mt-4 rounded-2xl border border-dashed border-black/[0.1] bg-[#f5f5f7]/60 px-4 py-8 text-center text-sm text-[#6e6e73]">
           No incidents recorded for this project.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead>
-              <tr className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                <th className="py-2.5 pr-4">Status</th>
-                <th className="py-2.5 pr-4">Started</th>
-                <th className="py-2.5 pr-4">Resolved</th>
-                <th className="py-2.5 pr-4">Duration</th>
-                <th className="py-2.5 pr-4">Failures</th>
-                <th className="py-2.5">Last Error Type</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {incidents.map((incident, index) => {
-                const incidentKey = incident.id || incident.incidentId || `${incident.startedAt}-${index}`;
-                const isOpen = incident.status === 'open';
+        <div className="mt-4 overflow-hidden rounded-2xl border border-black/[0.06]">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-black/[0.06] text-left text-sm">
+              <thead className="bg-[#f5f5f7]/80">
+                <tr className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73]">
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Started</th>
+                  <th className="px-4 py-3">Resolved</th>
+                  <th className="px-4 py-3">Duration</th>
+                  <th className="px-4 py-3">Failures</th>
+                  <th className="px-4 py-3">Last Error Type</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/[0.05] bg-white">
+                {incidents.map((incident, index) => {
+                  const incidentKey =
+                    incident.id || incident.incidentId || `${incident.startedAt}-${index}`;
+                  const isOpen = incident.status === 'open';
 
-                return (
-                  <tr key={incidentKey} className="text-slate-700">
-                    <td className="whitespace-nowrap py-2.5 pr-4">
-                      <StatusBadge status={incident.status} />
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-slate-600">
-                      {formatTimestamp(incident.startedAt)}
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-slate-600">
-                      {isOpen || !incident.resolvedAt
-                        ? 'Ongoing'
-                        : formatTimestamp(incident.resolvedAt)}
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-xs font-medium text-slate-900">
-                      {isOpen ? 'Ongoing' : formatDurationMs(incident.durationMs)}
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 pr-4 text-xs">
-                      {incident.failureCount ?? 1}
-                    </td>
-                    <td className="whitespace-nowrap py-2.5 text-xs text-slate-600">
-                      {formatErrorType(incident.lastErrorType) || '—'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                  return (
+                    <tr
+                      key={incidentKey}
+                      className="text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]/55"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <StatusBadge status={incident.status} />
+                      </td>
+                      <td className="tabular-metrics whitespace-nowrap px-4 py-3 text-xs text-[#6e6e73]">
+                        {formatTimestamp(incident.startedAt)}
+                      </td>
+                      <td className="tabular-metrics whitespace-nowrap px-4 py-3 text-xs text-[#6e6e73]">
+                        {isOpen || !incident.resolvedAt
+                          ? 'Ongoing'
+                          : formatTimestamp(incident.resolvedAt)}
+                      </td>
+                      <td className="tabular-metrics whitespace-nowrap px-4 py-3 text-xs font-semibold text-[#1d1d1f]">
+                        {isOpen ? 'Ongoing' : formatDurationMs(incident.durationMs)}
+                      </td>
+                      <td className="tabular-metrics whitespace-nowrap px-4 py-3 text-xs font-medium text-[#1d1d1f]">
+                        {incident.failureCount ?? 1}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-[#6e6e73]">
+                        {formatErrorType(incident.lastErrorType) || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
-          <span>
+        <div className="mt-4 flex items-center justify-between pt-2 text-xs text-[#6e6e73]">
+          <span className="tabular-metrics font-medium">
             Page {page} of {totalPages}
           </span>
           <div className="flex items-center gap-2">
@@ -104,7 +110,7 @@ export default function IncidentList({
               type="button"
               disabled={page <= 1 || isLoading}
               onClick={() => onPageChange(page - 1)}
-              className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-black/[0.09] bg-white px-3.5 py-1 font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Previous
             </button>
@@ -112,7 +118,7 @@ export default function IncidentList({
               type="button"
               disabled={page >= totalPages || isLoading}
               onClick={() => onPageChange(page + 1)}
-              className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-black/[0.09] bg-white px-3.5 py-1 font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-45"
             >
               Next
             </button>

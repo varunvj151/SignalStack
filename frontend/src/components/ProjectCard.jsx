@@ -21,22 +21,22 @@ export default function ProjectCard({
   const currentStatus = latestCheck ? latestCheck.status : 'unknown';
 
   return (
-    <article className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5">
+    <article className="apple-card apple-card-hover flex flex-col justify-between rounded-[20px] p-5 sm:p-6">
       <div>
-        <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <Link
               to={`/projects/${project._id}`}
-              className="text-base font-semibold text-slate-900 hover:underline"
+              className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f] transition-colors hover:text-[#007aff]"
             >
               {project.name}
             </Link>
-            <p className="mt-0.5 truncate text-xs text-slate-500">
+            <p className="mt-0.5 truncate text-xs text-[#6e6e73]">
               <a
                 href={project.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-slate-800 hover:underline"
+                className="transition-colors hover:text-[#007aff] hover:underline"
               >
                 {project.url}
               </a>
@@ -46,7 +46,7 @@ export default function ProjectCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={currentStatus} />
             {openIncident && (
-              <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
+              <span className="inline-flex items-center rounded-full border border-[#ff3b30]/25 bg-[#ff3b30]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#c9231b]">
                 Open incident ({openIncident.failureCount || 1})
               </span>
             )}
@@ -54,19 +54,21 @@ export default function ProjectCard({
         </div>
 
         {project.description && (
-          <p className="mt-2 line-clamp-2 text-sm text-slate-600">{project.description}</p>
+          <p className="mt-2.5 line-clamp-2 text-[13px] leading-relaxed text-[#6e6e73]">
+            {project.description}
+          </p>
         )}
 
-        <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-100 pt-3 text-xs">
+        <dl className="mt-4 grid grid-cols-3 gap-2.5 rounded-2xl bg-[#f5f5f7]/85 p-3.5 text-xs ring-1 ring-black/[0.04]">
           <div>
-            <dt className="text-slate-500">Response Time</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">
+            <dt className="text-[11px] font-medium text-[#86868b]">Response Time</dt>
+            <dd className="tabular-metrics mt-0.5 text-[13px] font-semibold text-[#1d1d1f]">
               {formatResponseTimeMs(latestCheck?.responseTimeMs)}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">HTTP Status</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">
+            <dt className="text-[11px] font-medium text-[#86868b]">HTTP Status</dt>
+            <dd className="tabular-metrics mt-0.5 text-[13px] font-semibold text-[#1d1d1f]">
               {latestCheck?.statusCode != null
                 ? latestCheck.statusCode
                 : latestCheck
@@ -77,27 +79,29 @@ export default function ProjectCard({
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500">Last Checked</dt>
-            <dd className="mt-0.5 font-medium text-slate-900">
+            <dt className="text-[11px] font-medium text-[#86868b]">Last Checked</dt>
+            <dd className="tabular-metrics mt-0.5 truncate text-[13px] font-medium text-[#1d1d1f]">
               {latestCheck?.checkedAt ? formatTimestamp(latestCheck.checkedAt) : 'Not checked'}
             </dd>
           </div>
         </dl>
 
         {latestCheck && latestCheck.status === 'down' && (
-          <p className="mt-3 rounded border border-red-100 bg-red-50/70 px-2.5 py-1.5 text-xs text-red-700">
+          <p className="mt-3 rounded-xl border border-[#ff3b30]/15 bg-[#ff3b30]/[0.07] px-3 py-2 text-xs font-medium text-[#b41d15]">
             {describeCheckOutcome(latestCheck)}
           </p>
         )}
 
         {latestDeployment && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/[0.05] bg-[#f5f5f7]/65 px-3 py-2 text-xs text-[#6e6e73]">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-medium text-slate-700">Latest deploy:</span>
+              <span className="font-medium text-[#1d1d1f]">Latest deploy:</span>
               <StatusBadge status={latestDeployment.status} />
-              <span>{latestDeployment.environment || 'production'}</span>
+              <span className="rounded-md bg-black/[0.045] px-1.5 py-0.5 text-[11px] font-medium text-[#636366]">
+                {latestDeployment.environment || 'production'}
+              </span>
             </div>
-            <span>
+            <span className="tabular-metrics text-[11px]">
               {formatTimestamp(
                 latestDeployment.completedAt ||
                   latestDeployment.startedAt ||
@@ -108,44 +112,44 @@ export default function ProjectCard({
         )}
 
         {partialError && (
-          <p className="mt-2 text-xs text-amber-700">{partialError}</p>
+          <p className="mt-2.5 text-xs font-medium text-[#a15c00]">{partialError}</p>
         )}
 
         {checkError && (
-          <p role="alert" className="mt-2 text-xs text-red-600">
+          <p role="alert" className="mt-2.5 text-xs font-medium text-[#c9231b]">
             {checkError}
           </p>
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-4">
         <button
           type="button"
           onClick={() => onCheckNow(project._id)}
           disabled={isChecking}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-full bg-[#007aff] px-4 py-1.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(0,122,255,0.28)] transition-all hover:bg-[#0066d6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isChecking ? 'Checking...' : 'Check Now'}
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Link
             to={`/projects/${project._id}`}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
           >
             View details
           </Link>
           <button
             type="button"
             onClick={() => onEdit(project)}
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
           >
             Edit
           </button>
           <button
             type="button"
             onClick={() => onDelete(project)}
-            className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+            className="rounded-full border border-[#ff3b30]/20 bg-[#ff3b30]/[0.05] px-3 py-1.5 text-xs font-medium text-[#c9231b] transition-colors hover:bg-[#ff3b30]/[0.12]"
           >
             Delete
           </button>

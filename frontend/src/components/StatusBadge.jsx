@@ -1,53 +1,53 @@
 const BADGE_STYLES = {
   up: {
     label: 'UP',
-    classes: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    dot: 'bg-emerald-500',
+    classes: 'border-[#34c759]/25 bg-[#34c759]/12 text-[#167930]',
+    dot: 'bg-[#34c759]',
   },
   down: {
     label: 'DOWN',
-    classes: 'border-red-200 bg-red-50 text-red-700',
-    dot: 'bg-red-500',
+    classes: 'border-[#ff3b30]/25 bg-[#ff3b30]/10 text-[#c9231b]',
+    dot: 'bg-[#ff3b30]',
   },
   unknown: {
     label: 'NOT CHECKED',
-    classes: 'border-slate-200 bg-slate-100 text-slate-700',
-    dot: 'bg-slate-400',
+    classes: 'border-black/[0.08] bg-black/[0.045] text-[#636366]',
+    dot: 'bg-[#8e8e93]',
   },
   open: {
     label: 'OPEN',
-    classes: 'border-red-200 bg-red-50 text-red-700',
-    dot: 'bg-red-500',
+    classes: 'border-[#ff3b30]/25 bg-[#ff3b30]/10 text-[#c9231b]',
+    dot: 'bg-[#ff3b30]',
   },
   resolved: {
     label: 'RESOLVED',
-    classes: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    dot: 'bg-emerald-500',
+    classes: 'border-[#34c759]/25 bg-[#34c759]/12 text-[#167930]',
+    dot: 'bg-[#34c759]',
   },
   succeeded: {
     label: 'SUCCEEDED',
-    classes: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    dot: 'bg-emerald-500',
+    classes: 'border-[#34c759]/25 bg-[#34c759]/12 text-[#167930]',
+    dot: 'bg-[#34c759]',
   },
   failed: {
     label: 'FAILED',
-    classes: 'border-red-200 bg-red-50 text-red-700',
-    dot: 'bg-red-500',
+    classes: 'border-[#ff3b30]/25 bg-[#ff3b30]/10 text-[#c9231b]',
+    dot: 'bg-[#ff3b30]',
   },
   in_progress: {
     label: 'IN PROGRESS',
-    classes: 'border-amber-200 bg-amber-50 text-amber-800',
-    dot: 'bg-amber-500',
+    classes: 'border-[#ff9500]/25 bg-[#ff9500]/12 text-[#a15c00]',
+    dot: 'bg-[#ff9500]',
   },
   queued: {
     label: 'QUEUED',
-    classes: 'border-slate-200 bg-slate-100 text-slate-700',
-    dot: 'bg-slate-500',
+    classes: 'border-black/[0.08] bg-black/[0.045] text-[#636366]',
+    dot: 'bg-[#8e8e93]',
   },
   canceled: {
     label: 'CANCELED',
-    classes: 'border-slate-200 bg-slate-50 text-slate-600',
-    dot: 'bg-slate-400',
+    classes: 'border-black/[0.08] bg-black/[0.035] text-[#8e8e93]',
+    dot: 'bg-[#aeaeb2]',
   },
 };
 
@@ -57,7 +57,7 @@ export default function StatusBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${style.classes}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.02em] ${style.classes}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} aria-hidden="true" />
       {style.label}

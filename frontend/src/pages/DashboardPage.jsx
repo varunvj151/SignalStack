@@ -423,13 +423,13 @@ export default function DashboardPage() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="mb-6 flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#1d1d1f] sm:text-[32px]">
             Monitoring Dashboard
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#6e6e73]">
             Manage monitored websites, trigger on-demand checks, and observe live incident updates.
           </p>
         </div>
@@ -438,14 +438,14 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => loadDashboard()}
-            className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-full border border-black/[0.1] bg-white px-4 py-2 text-[13px] font-medium text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all hover:bg-[#f5f5f7] active:scale-[0.98]"
           >
             Refresh
           </button>
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="rounded-full bg-[#007aff] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_2px_6px_rgba(0,122,255,0.28)] transition-all hover:bg-[#0066d6] active:scale-[0.98]"
           >
             Add Project
           </button>
@@ -456,7 +456,7 @@ export default function DashboardPage() {
       {connectionStatus === 'error' && socketError && (
         <div
           role="status"
-          className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800"
+          className="mb-5 rounded-2xl border border-[#ff9500]/25 bg-[#ff9500]/[0.09] px-4 py-3 text-xs font-medium text-[#9e5800]"
         >
           {socketError}
         </div>
@@ -464,7 +464,7 @@ export default function DashboardPage() {
       {connectionStatus === 'reconnecting' && (
         <div
           role="status"
-          className="mb-5 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800"
+          className="mb-5 rounded-2xl border border-[#ff9500]/25 bg-[#ff9500]/[0.09] px-4 py-3 text-xs font-medium text-[#9e5800]"
         >
           Reconnecting live telemetry stream... REST data will sync automatically once connected.
         </div>
@@ -473,17 +473,17 @@ export default function DashboardPage() {
       {actionSuccess?.message && (
         <div
           role="status"
-          className={`mb-5 flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm ${
+          className={`mb-5 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-[13px] font-medium ${
             actionSuccess.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-800'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              ? 'border-[#ff3b30]/20 bg-[#ff3b30]/[0.07] text-[#b41d15]'
+              : 'border-[#34c759]/25 bg-[#34c759]/12 text-[#167930]'
           }`}
         >
           <span>{actionSuccess.message}</span>
           <button
             type="button"
             onClick={() => setActionSuccess(null)}
-            className="text-xs font-medium underline underline-offset-2"
+            className="rounded-full px-2.5 py-0.5 text-xs font-medium underline underline-offset-2"
           >
             Dismiss
           </button>
@@ -497,26 +497,65 @@ export default function DashboardPage() {
       )}
 
       {/* Overview Summary KPI Cards */}
-      <section aria-label="Monitoring summary" className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Total Projects</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900">{summary.total}</p>
+      <section aria-label="Monitoring summary" className="mb-8 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="apple-card rounded-2xl p-4 sm:p-5">
+          <div aria-hidden="true" className="mb-2.5 flex items-center justify-between">
+            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#007aff]" />
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#86868b]">
+            Total Projects
+          </p>
+          <p className="tabular-metrics mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#1d1d1f]">
+            {summary.total}
+          </p>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">UP Websites</p>
-          <p className="mt-1 text-2xl font-semibold text-emerald-700">{summary.up}</p>
+
+        <div className="apple-card rounded-2xl p-4 sm:p-5">
+          <div aria-hidden="true" className="mb-2.5 flex items-center justify-between">
+            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#34c759]" />
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#86868b]">
+            UP Websites
+          </p>
+          <p className="tabular-metrics mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#167930]">
+            {summary.up}
+          </p>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">DOWN Websites</p>
-          <p className="mt-1 text-2xl font-semibold text-red-700">{summary.down}</p>
+
+        <div className="apple-card rounded-2xl p-4 sm:p-5">
+          <div aria-hidden="true" className="mb-2.5 flex items-center justify-between">
+            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#ff3b30]" />
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#86868b]">
+            DOWN Websites
+          </p>
+          <p className="tabular-metrics mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#c9231b]">
+            {summary.down}
+          </p>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Not Checked</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-700">{summary.unknown}</p>
+
+        <div className="apple-card rounded-2xl p-4 sm:p-5">
+          <div aria-hidden="true" className="mb-2.5 flex items-center justify-between">
+            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#8e8e93]" />
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#86868b]">
+            Not Checked
+          </p>
+          <p className="tabular-metrics mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#636366]">
+            {summary.unknown}
+          </p>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Open Incidents</p>
-          <p className="mt-1 text-2xl font-semibold text-red-700">{summary.openIncidents}</p>
+
+        <div className="apple-card rounded-2xl p-4 sm:p-5">
+          <div aria-hidden="true" className="mb-2.5 flex items-center justify-between">
+            <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#ff9500]" />
+          </div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#86868b]">
+            Open Incidents
+          </p>
+          <p className="tabular-metrics mt-1 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-[#c9231b]">
+            {summary.openIncidents}
+          </p>
         </div>
       </section>
 
@@ -524,15 +563,34 @@ export default function DashboardPage() {
       {isLoading ? (
         <LoadingState message="Loading monitored projects..." />
       ) : projects.length === 0 && !loadError ? (
-        <section className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <h2 className="text-base font-semibold text-slate-900">No monitored projects yet</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <section className="apple-card rounded-[24px] px-6 py-14 text-center">
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007aff]/10 text-[#007aff]"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              className="h-6 w-6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+          </div>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+            No monitored projects yet
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-[#6e6e73]">
             Add your first HTTP or HTTPS endpoint to start tracking uptime, latency, and incidents.
           </p>
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="mt-5 rounded-full bg-[#007aff] px-5 py-2 text-[13px] font-semibold text-white shadow-[0_2px_6px_rgba(0,122,255,0.28)] transition-all hover:bg-[#0066d6] active:scale-[0.98]"
           >
             Add your first project
           </button>

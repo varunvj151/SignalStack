@@ -450,7 +450,7 @@ export default function ProjectDetailPage() {
 
   if (projectLoading) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <LoadingState message="Loading project details..." />
       </main>
     );
@@ -458,9 +458,12 @@ export default function ProjectDetailPage() {
 
   if (projectError || !project) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-4">
-          <Link to="/dashboard" className="text-sm font-medium text-slate-700 hover:underline">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.045] px-3.5 py-1.5 text-[13px] font-medium text-[#1d1d1f] transition-colors hover:bg-black/[0.08]"
+          >
             &larr; Back to Dashboard
           </Link>
         </div>
@@ -473,33 +476,38 @@ export default function ProjectDetailPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
       <div>
-        <Link to="/dashboard" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.045] px-3.5 py-1.5 text-[13px] font-medium text-[#1d1d1f] transition-colors hover:bg-black/[0.08]"
+        >
           &larr; Back to Dashboard
         </Link>
       </div>
 
       {/* Project Header */}
-      <section className="rounded-lg border border-slate-200 bg-white p-6">
+      <section className="apple-card rounded-[22px] p-6 sm:p-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-semibold text-slate-900">{project.name}</h1>
+              <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#1d1d1f]">
+                {project.name}
+              </h1>
               <StatusBadge status={latestCheck?.status || 'unknown'} />
             </div>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[#6e6e73]">
               <a
                 href={project.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline underline-offset-2 hover:text-slate-900"
+                className="text-[#007aff] transition-colors hover:underline"
               >
                 {project.url}
               </a>
             </p>
             {project.description && (
-              <p className="mt-2 text-sm text-slate-600">{project.description}</p>
+              <p className="mt-2.5 text-sm leading-relaxed text-[#6e6e73]">{project.description}</p>
             )}
           </div>
 
@@ -508,7 +516,7 @@ export default function ProjectDetailPage() {
               type="button"
               onClick={handleCheckNow}
               disabled={isChecking}
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-full bg-[#007aff] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_2px_6px_rgba(0,122,255,0.28)] transition-all hover:bg-[#0066d6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isChecking ? 'Checking...' : 'Check Now'}
             </button>
@@ -518,7 +526,7 @@ export default function ProjectDetailPage() {
                 setEditError('');
                 setIsEditOpen(true);
               }}
-              className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-full border border-black/[0.1] bg-white px-4 py-2 text-[13px] font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
             >
               Edit
             </button>
@@ -528,7 +536,7 @@ export default function ProjectDetailPage() {
                 setDeleteError('');
                 setIsDeleteOpen(true);
               }}
-              className="rounded-md border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+              className="rounded-full border border-[#ff3b30]/20 bg-[#ff3b30]/[0.05] px-4 py-2 text-[13px] font-medium text-[#c9231b] transition-colors hover:bg-[#ff3b30]/[0.12]"
             >
               Delete
             </button>
@@ -537,7 +545,7 @@ export default function ProjectDetailPage() {
 
         {/* Socket connection notice if degraded */}
         {connectionStatus === 'error' && socketError && (
-          <p className="mt-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <p className="mt-4 rounded-2xl border border-[#ff9500]/25 bg-[#ff9500]/[0.09] px-4 py-2.5 text-xs font-medium text-[#9e5800]">
             {socketError}
           </p>
         )}
@@ -554,16 +562,16 @@ export default function ProjectDetailPage() {
         {manualCheckResult && (
           <div
             role="status"
-            className={`mt-4 rounded-md border px-4 py-3 text-sm ${
+            className={`mt-4 rounded-2xl border px-4 py-3 text-sm ${
               manualCheckResult.status === 'up'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-red-200 bg-red-50 text-red-800'
+                ? 'border-[#34c759]/25 bg-[#34c759]/10 text-[#167930]'
+                : 'border-[#ff3b30]/20 bg-[#ff3b30]/[0.07] text-[#b41d15]'
             }`}
           >
-            <p className="font-medium">
+            <p className="font-semibold">
               Latest manual check: {describeCheckOutcome(manualCheckResult)}
             </p>
-            <p className="mt-1 text-xs">
+            <p className="tabular-metrics mt-1 text-xs opacity-90">
               Response time: {formatResponseTimeMs(manualCheckResult.responseTimeMs)} · HTTP status:{' '}
               {manualCheckResult.statusCode != null ? manualCheckResult.statusCode : 'None'} ·
               Reachable: {manualCheckResult.isReachable ? 'Yes' : 'No'} · Checked at:{' '}

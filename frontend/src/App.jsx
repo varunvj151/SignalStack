@@ -10,7 +10,7 @@ import RegisterPage from './pages/RegisterPage';
 export default function App() {
   return (
     <SocketProvider>
-      <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="min-h-screen text-[#1d1d1f]">
         <Navbar />
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

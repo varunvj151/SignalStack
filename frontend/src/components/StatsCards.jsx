@@ -17,18 +17,22 @@ export default function StatsCards({
   onRetry,
 }) {
   return (
-    <section aria-labelledby="stats-heading" className="rounded-lg border border-slate-200 bg-white p-5">
+    <section aria-labelledby="stats-heading" className="apple-card rounded-[20px] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="stats-heading" className="text-base font-semibold text-slate-900">
+          <h2 id="stats-heading" className="text-[17px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
             Monitoring Statistics
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[#6e6e73]">
             Uptime percentage is check-based (successful checks divided by total checks), not time-weighted.
           </p>
         </div>
 
-        <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Statistics period">
+        <div
+          className="inline-flex rounded-[11px] bg-[#e9e9ee]/85 p-1 ring-1 ring-black/[0.04]"
+          role="group"
+          aria-label="Statistics period"
+        >
           {PERIOD_OPTIONS.map((option) => {
             const active = period === option.id;
             return (
@@ -37,10 +41,10 @@ export default function StatsCards({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onPeriodChange(option.id)}
-                className={`rounded px-3 py-1 text-xs font-medium ${
+                className={`rounded-[8px] px-3.5 py-1 text-xs font-medium transition-all ${
                   active
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1d1d1f] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_1px_1px_rgba(0,0,0,0.06)]'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 {option.label}
@@ -61,41 +65,41 @@ export default function StatsCards({
           <LoadingState message="Loading statistics..." />
         </div>
       ) : (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="rounded-md border border-slate-100 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium text-slate-500">Uptime</dt>
-            <dd className="mt-1 text-xl font-semibold text-slate-900">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="rounded-2xl bg-[#f5f5f7]/85 p-4 ring-1 ring-black/[0.04]">
+            <dt className="text-xs font-medium text-[#6e6e73]">Uptime</dt>
+            <dd className="tabular-metrics mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#1d1d1f]">
               {formatUptimePercentage(stats?.uptimePercentage)}
             </dd>
             {stats?.uptimePercentage === null && (
-              <p className="mt-0.5 text-[11px] text-slate-500">No checks in period</p>
+              <p className="mt-0.5 text-[11px] text-[#86868b]">No checks in period</p>
             )}
           </div>
 
-          <div className="rounded-md border border-slate-100 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium text-slate-500">Total Checks</dt>
-            <dd className="mt-1 text-xl font-semibold text-slate-900">
+          <div className="rounded-2xl bg-[#f5f5f7]/85 p-4 ring-1 ring-black/[0.04]">
+            <dt className="text-xs font-medium text-[#6e6e73]">Total Checks</dt>
+            <dd className="tabular-metrics mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#1d1d1f]">
               {stats?.totalChecks ?? 0}
             </dd>
           </div>
 
-          <div className="rounded-md border border-slate-100 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium text-slate-500">Successful Checks</dt>
-            <dd className="mt-1 text-xl font-semibold text-emerald-700">
+          <div className="rounded-2xl bg-[#34c759]/[0.08] p-4 ring-1 ring-[#34c759]/20">
+            <dt className="text-xs font-medium text-[#167930]">Successful Checks</dt>
+            <dd className="tabular-metrics mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#167930]">
               {stats?.successfulChecks ?? 0}
             </dd>
           </div>
 
-          <div className="rounded-md border border-slate-100 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium text-slate-500">Failed Checks</dt>
-            <dd className="mt-1 text-xl font-semibold text-red-700">
+          <div className="rounded-2xl bg-[#ff3b30]/[0.06] p-4 ring-1 ring-[#ff3b30]/15">
+            <dt className="text-xs font-medium text-[#c9231b]">Failed Checks</dt>
+            <dd className="tabular-metrics mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#c9231b]">
               {stats?.failedChecks ?? 0}
             </dd>
           </div>
 
-          <div className="rounded-md border border-slate-100 bg-slate-50 p-3.5">
-            <dt className="text-xs font-medium text-slate-500">Avg Response Time</dt>
-            <dd className="mt-1 text-xl font-semibold text-slate-900">
+          <div className="rounded-2xl bg-[#f5f5f7]/85 p-4 ring-1 ring-black/[0.04]">
+            <dt className="text-xs font-medium text-[#6e6e73]">Avg Response Time</dt>
+            <dd className="tabular-metrics mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#1d1d1f]">
               {formatResponseTimeMs(stats?.averageResponseTimeMs)}
             </dd>
           </div>
